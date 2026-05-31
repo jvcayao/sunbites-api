@@ -20,6 +20,7 @@ class WeeklyMealPlan extends Model
         'vegetables',
         'fruit',
         'soup',
+        'snacks',
     ];
 
     protected function casts(): array
