@@ -327,6 +327,22 @@ http.get(`${API}/portal/students/:id/wallet`, () =>
 
 Existing fixtures declared with a type annotation (`export const posMenuItemsFixture: PosMenuItem[] = …`) already comply. `satisfies` is a compile-time check only, and changes no test behaviour.
 
+**Which type, for each body (decided 2026-11-14, so task 4.2 needs no judgement).** Find the frontend code that calls that method and path, and type the body as the **HTTP body** that code reads:
+1. **`apiClient.<method><T>(…)`:** use `T`, the type parameter on the `apiClient` call itself, not the wrapping function's return type. Some functions reshape the response, for example `.then((res) => res.data)` in `lib/api/contacts.ts`.
+   - Where `T` is a named type, write the name: `satisfies WalletData`.
+   - Where `T` is an inline object type, copy it unchanged: `satisfies { message: string; item: InventoryItem }`.
+2. **A raw `fetch` call** (`lib/api/kiosk.ts`, `lib/api/students.ts`, the portal's `lib/api/portal.ts`): use the type the code casts the parsed JSON to. If it has none, stop and report.
+3. **Error bodies** (a status of 400 or more that carries `message` or `errors`): `satisfies ApiError`, from `@/types/auth`. The portal's `ApiError` also allows `error`.
+4. **A body that is already a typed fixture** (`HttpResponse.json(staffUserFixture)`, where the fixture is declared with that type): nothing to add. A spread or edit of one (`{ ...staffUserFixture, id: 2 }`) gets `satisfies`.
+5. **The test-only `/probe` route** in `branch-cache-sync.test.tsx` has no frontend type: no `satisfies`. Its B.6 exception covers it.
+6. **Anything else:** stop and report, with the file, line and route. That covers two cases:
+   - no frontend code calls the route;
+   - the body can't satisfy the type without changing an assertion, which B.6 already treats as a proposed F-item.
+
+On 2026-11-14 there were 154 `HttpResponse.json(` calls in the POS (55 in `handlers.ts`, 99 in test files) and 25 in the portal (3 and 22). Report how many got `satisfies` and how many didn't, by rule.
+
+**B.6 rows that say "and the type".** Task 4.2 makes those type edits in the same commit, because the mock can't satisfy a type that still declares a key the API never sends. The edit is exactly what the B.1 row says: remove the declared key, or change the declared type. `tsc` must pass. If a reader of that field breaks, stop: that's a behaviour question. Task 4.4 does the remaining B.1 rows.
+
 ### 4.5 Compliance register (Req 2.8)
 
 Appendix B is the register. It was generated on 2026-11-07 by audit scripts (removed on 2026-11-08, §4.10.5), and replaces the hand-made `contract-gaps.md` §2 list, which had wrongly recorded two visible bugs as "no effect" (F-5). Task 4.3 confirms each row against the current backend, by reading the code and calling the endpoint (§4.10.3), and adds what the audit couldn't see. Resolution rules:

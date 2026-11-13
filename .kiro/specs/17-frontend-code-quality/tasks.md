@@ -138,7 +138,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Tests: type-check, lint and build pass; the suite passes unchanged.
     - Commit `chore: modernise tsconfig, add build to PR CI`.
     - _Requirements: 11.1, 11.2, 11.3_
-  - [ ] 3.3 Coverage and render-fixture tooling (design §6.2, §6.3)
+  - [ ] 3.3 Coverage and render-fixture tooling (design §6.2, §6.3) (POS `79de502` accepted 2026-11-14)
     - **Copy design Appendix C.8: it has every file and the exact `jest.config.ts` diff, verified on 2026-11-14.** `collectCoverageFrom` per design §6.3. Run `npm run test:coverage`, and re-baseline the thresholds once to the new measurement, rounded down: POS `72, 43, 56, 56`, portal `80, 45, 48, 48` (branches, functions, lines, statements). Record the old and new numbers in the commit body.
     - Add `/.render-fixtures/` to `.gitignore` first (H27). Copy design Appendix C.3 to `__tests__/render-fixture.ts`, then run Prettier on it. Add `__tests__/clock.ts` and the `fakeTimers` switch in `jest.config.ts` (design §6.2), both as in Appendix C.8.
     - Tests: copy `__tests__/render-fixture.test.ts` from Appendix C.8. It unit-tests `normaliseRenderedHtml`: ids and every referencing attribute; `data-starting-style`, `data-ending-style`, `data-rootownerid`; `transition: none` and an emptied `style`; `blob:`; and that classes and other attributes stay untouched. Also: no-op when `RENDER_FIXTURES` is unset, and the missing-fixture message in compare mode.
@@ -158,7 +158,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Commit `test: add local contract check against backend fixtures`. The body carries the `Backend:` line (§4.3.6) and the first run's summary line.
     - _Requirements: 2.4, 2.5_
   - [ ] 4.2 Typed mocks and first contract run (design §4.3.4, §4.4)
-    - Add `satisfies <FEType>` to every JSON body in `__tests__/mocks/handlers.ts` and every per-test `server.use`. Run `npm run test:contract`.
+    - Add `satisfies <FEType>` to every JSON body in `__tests__/mocks/handlers.ts` and every per-test `server.use`, choosing each type by the six rules in design §4.4 ("Which type, for each body"). Make the B.6 "and the type" edits in this commit, as §4.4 says. Run `npm run test:contract`.
     - Design Appendix B.6 lists every expected failure and its resolution (POS 31, portal 11 after F-2). Work through that table. A failure that isn't in it: stop and report.
     - For each finding:
       - fix the mock data, only if no existing assertion changes;
