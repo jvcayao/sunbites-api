@@ -30,7 +30,7 @@
 
 ## PR 1: Upgrade and green baseline (Req 1)
 
-- [ ] 1. Ship the 2026-10-31 upgrade with green suites
+- [x] 1. Ship the 2026-10-31 upgrade with green suites
   - [x] 1.1 POS: commit the upgrade on `bump-latest-upgrade-pos` (`9df773f`, accepted 2026-11-13)
     - The tree holds only `package.json` and `package-lock.json` changes: `next`, `react`, `react-dom` and `eslint-config-next` pinned exactly at 16.4.3/19.3.1, plus the `npm update` refresh. Confirm with `git diff --stat`. Anything else: stop.
     - **Advisories, from a command, never from memory.** Copy design Appendix C.7 to `~/spec17-gates/audit-list.mjs` (outside all repos). Then, in `~/sunbites-pos`:
@@ -82,45 +82,45 @@
 
 ## PR 2: Track B1 contract fixes (Req 3; design §5)
 
-- [ ] 2. Fix F-1, F-2, F-3, F-4, F-5 and F-16 (same branch, after task 1.4)
-  - [ ] 2.1 F-1: POS inventory report (on `bump-latest-upgrade-pos`)
+- [x] 2. Fix F-1, F-2, F-3, F-4, F-5 and F-16 (same branch, after task 1.4)
+  - [x] 2.1 F-1: POS inventory report (on `bump-latest-upgrade-pos`) (`fa1c020`, accepted 2026-11-13)
     - Re-verify design §5.1 against `get__api_v1_reports_inventory@ok.json` and `InventoryItem::status`, and cite both in the commit body.
     - Write `app/(kitchen)/reports/inventory/page.test.tsx` by copying design Appendix D.1 (7 tests). Run it, and confirm tests 1, 2, 3, 6 and 7 fail and 4 and 5 pass. IF the result differs THEN stop and report.
     - Apply the design §5.1 edits to `lib/api/reports.ts` and `page.tsx`. Leave `dashboard/page.tsx` unchanged.
     - Tests: the new file passes; all gates pass.
     - Commit `fix(reports): F-1 show inventory snapshot rows and statuses`.
     - _Requirements: 3.1, 3.4, 3.5, 2.3_
-  - [ ] 2.2 F-3: clear the POS cart on a branch switch (same branch)
+  - [x] 2.2 F-3: clear the POS cart on a branch switch (same branch) (`ae6580b`, accepted 2026-11-13)
     - Extend `components/branch-cache-sync.test.tsx` with design Appendix D.2 and confirm the two emptying tests fail and the null → B test passes.
     - Apply the design §5.3 edit to `components/branch-cache-sync.tsx`.
     - Tests: the extended file passes; all gates pass.
     - Commit `fix(pos): F-3 clear the cart when the branch changes`.
     - _Requirements: 3.3, 3.4_
-  - [ ] 2.3 F-2: portal wallet amounts (on `bump-latest-upgrade-portal`)
+  - [x] 2.3 F-2: portal wallet amounts (on `bump-latest-upgrade-portal`) (`db227de`, accepted 2026-11-13)
     - Re-verify against `get__api_v1_portal_students_{student}_wallet@ok.json`.
     - Update `wallet-tab.test.tsx` (design §5.2) and confirm the `+PHP 1,500.00` assertion fails.
     - Apply the design §5.2 edits to `types/portal.ts` and `wallet-tab.tsx`. Leave `lib/format.ts` unchanged.
     - Tests: all gates pass.
     - Commit `fix(wallet): F-2 format wallet amounts with separators`.
     - _Requirements: 3.2, 3.4, 3.5, 2.2_
-  - [ ] 2.4 F-4, approved 2026-11-08: Sales report Customer filter (POS; design §5.5)
+  - [x] 2.4 F-4, approved 2026-11-08: Sales report Customer filter (POS; design §5.5) (`f4e0232`, accepted 2026-11-14)
     - Write `app/(kitchen)/reports/sales/page.test.tsx` by copying design Appendix D.3 **without** the test `shows order money with thousands separators (F-5)`, which task 2.5 adds; otherwise the F-4 commit would carry a failing test. Format the new file with Prettier. Confirm the Walk-In and Registered tests fail and "All Customers" passes. Apply the edit in both places (in `exportReport` the old key spans two lines; design §5.5). Don't run Prettier on this file (design §22).
     - Tests: Walk-In sends `is_walk_in=1`, Registered sends `0`, All Customers sends neither, `customer_type` is never sent. All gates pass.
     - Commit `fix(reports): F-4 send is_walk_in for the customer filter`.
     - _Requirements: 3.6, 2.3_
-  - [ ] 2.5 F-5, approved 2026-11-08: Sales and Billing money format (POS; design §5.5)
+  - [x] 2.5 F-5, approved 2026-11-08: Sales and Billing money format (POS; design §5.5) (`2005b91`, accepted 2026-11-14)
     - Add the `(F-5)` test from design Appendix D.3 to the Sales test file, as the first test in `describe("SalesReportPage")`, exactly where D.3 has it. Add `app/(kitchen)/reports/billing/page.test.tsx` by copying design Appendix D.4. Confirm both money tests fail. They use values no summary card shows (design §5.5), because a test using a summary value passes before the fix. Apply the edits.
     - Tests: `-₱1,250.00` and `₱2,750.50` in Sales, and a ₱1,000+ amount in Billing. All gates pass.
     - Commit `fix(reports): F-5 format sales and billing money with separators`.
     - _Requirements: 3.6, 2.2_
-  - [ ] 2.6 F-16, approved 2026-11-08: show an unenrolled student instead of crashing (portal, same branch as 2.3; design §5.6)
+  - [x] 2.6 F-16, approved 2026-11-08: show an unenrolled student instead of crashing (portal, same branch as 2.3; design §5.6) (`d46d719`, accepted 2026-11-14)
     - Re-verify that the backend's `app/Enums/EnrollmentStatus.php` still has exactly `enrolled`, `paused`, `unenrolled`, `banned` and `graduated`. IF it has changed THEN stop and report.
     - Write `components/enrollment-status-badge.test.tsx` and add the unenrolled case to `app/(portal)/students/page.test.tsx`, copying the code in design §5.6. Confirm the two unenrolled cases fail with `Cannot read properties of undefined (reading 'className')`, and `npm run type-check` fails with TS2820. IF anything else fails THEN stop and report.
     - Apply the design §5.6 edits to `types/portal.ts` (the two-line, Prettier-formatted form) and `components/enrollment-status-badge.tsx`.
     - Tests: the new tests pass; all gates pass, including `npm run format:check`. The suite had 108 tests in the 2026-11-08 rehearsal.
     - Commit `fix(portal): F-16 show unenrolled students instead of crashing`. Write it new: never push, merge or cherry-pick the local branch `hotfix/portal-unenrolled-child-crash`.
     - _Requirements: 3.6, 2.2_
-  - [ ] 2.7 **Checkpoint, no commit.** In each repo: the full suite 3 consecutive runs and `TZ=UTC npx jest --ci`; record `git rev-parse --short HEAD` as the **Track A base** (task 8.3 builds it). Report the commits, both bases and the design §5.4 smoke steps, which the user runs before merging the branch at the end (design §20.1). Continue with 3.1 when the spec owner says.
+  - [x] 2.7 **Checkpoint, no commit.** *(Done 2026-11-14. Track A base: POS `2005b91`, portal `d46d719`.)* In each repo: the full suite 3 consecutive runs and `TZ=UTC npx jest --ci`; record `git rev-parse --short HEAD` as the **Track A base** (task 8.3 builds it). Report the commits, both bases and the design §5.4 smoke steps, which the user runs before merging the branch at the end (design §20.1). Continue with 3.1 when the spec owner says.
 
 ## PR 3 phase: Track A (same branch, after task 2.7)
 
