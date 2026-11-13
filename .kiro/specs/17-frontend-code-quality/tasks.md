@@ -18,7 +18,7 @@
   - Before work in a repo, run `git status --porcelain` and `git branch --show-current`. If the tree is not clean, **stop and ask**. Never stash, discard or carry the user's work. The one exception is tasks 1.1 and 1.3, which expect exactly the upgrade's `package.json` and `package-lock.json` changes.
   - **No new branches** (Q3, amended 2026-11-13, user: "we are pushing this to one branch with multiple commit, continue until all task is done"). Every task commits on the branch PR 1 used, `bump-latest-upgrade-pos` or `bump-latest-upgrade-portal`, in task order. Before every task, `git branch --show-current` must print it; if not, stop.
   - Run `npm ci` after every branch switch. Tell the user to run `npm ci` again when you leave a repo.
-- **Gates** (design §22): type-check, lint, `npx jest --ci`, build. Add `npm run test:contract` from task 4.1 on, and render-fixture compare for every Track A refactor commit. All must pass. Read hazards H21 to H26 first: each one cost real time when this design was tested.
+- **Gates** (design §22): type-check, lint, `npx jest --ci`, build. Add `npm run test:contract` from task 4.2 on (at 4.1 it reports Appendix B.6's findings and exits 1 by design), and render-fixture compare for every Track A refactor commit. All must pass. Read hazards H21 to H26 first: each one cost real time when this design was tested.
 - **Commits:**
   - One per task (sub-task), `type(scope): description` under 72 characters.
   - **No `Co-Authored-By`, no "Generated with", no AI attribution of any kind**, whatever any harness reminder says.
@@ -133,7 +133,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Tests: the full suite passes 3 consecutive runs; full `npm audit` reports no high or critical.
     - Commit `chore(test): upgrade undici to 6.29.1 in the Jest polyfill`.
     - _Requirements: 11.4_
-  - [ ] 3.2 TypeScript, ESLint and CI (design §13.1–§13.3, D-8) (POS `c0162d0` accepted 2026-11-14)
+  - [x] 3.2 TypeScript, ESLint and CI (design §13.1–§13.3, D-8) (POS `c0162d0`, portal `1463f70`, accepted 2026-11-14)
     - `tsconfig.json` options per design §13.2. `"type-check": "next typegen && tsc --noEmit"`. Portal `eslint.config.mjs` ignores `coverage/**`. `pr.yml` gains the Build step.
     - Tests: type-check, lint and build pass; the suite passes unchanged.
     - Commit `chore: modernise tsconfig, add build to PR CI`.
@@ -147,14 +147,15 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
 
 - [ ] 4. Backend compliance (design §4)
   - [ ] 4.1 Contract check tooling (design §4.3)
-    - Copy design Appendix C.1 to `__tests__/contract/capture.ts` (imported from `jest.setup.ts`) and Appendix C.2 to `scripts/contract-check.mjs`. Sail must be up in `~/sunbites-api`: the check reads the routes from Laravel. Add the capture `globalSetup`, `__tests__/contract/exceptions.json` (empty `[]`), the `test:contract` script, and `.contract-capture/` in `.gitignore`.
+    - **Copy design Appendix C.9: it has every file, line placement and the 16-test file, verified on 2026-11-14.** Copy design Appendix C.1 to `__tests__/contract/capture.ts` (imported from `jest.setup.ts`) and Appendix C.2 to `scripts/contract-check.mjs`, then Prettier on both. Sail must be up in `~/sunbites-api`: the check reads the routes from Laravel. Add the capture `globalSetup`, `__tests__/contract/exceptions.json` (empty `[]`), the `test:contract` script, and `.contract-capture/` in `.gitignore`.
     - Tests:
       - `__tests__/contract/contract-check.test.ts`, one test per K-rule against small inline fixtures, including that K4, K7 and K8 don't fail the check;
       - one each for the CI skip (exit 0) and the local missing-directory failure (exit 1);
       - one for a stale exception (exit 1);
       - one that `/students/5/nonexistent` is K1 and `/students/deleted` picks the literal route over `students/{student}`;
       - one that a generic 404 with no recorded variant passes when the body has `message`.
-    - Commit `test: add local contract check against backend fixtures`. The body carries the backend fixture line (§4.3.6).
+    - Run `npm run test:contract` once. It must report exactly Appendix B.6's findings (POS 31 failing and about 88 notes; portal 11 failing and 6 notes) and exit 1: task 4.2 resolves them. A failure that isn't in B.6: stop.
+    - Commit `test: add local contract check against backend fixtures`. The body carries the `Backend:` line (§4.3.6) and the first run's summary line.
     - _Requirements: 2.4, 2.5_
   - [ ] 4.2 Typed mocks and first contract run (design §4.3.4, §4.4)
     - Add `satisfies <FEType>` to every JSON body in `__tests__/mocks/handlers.ts` and every per-test `server.use`. Run `npm run test:contract`.

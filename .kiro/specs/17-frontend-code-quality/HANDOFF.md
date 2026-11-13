@@ -149,7 +149,7 @@ npm run type-check
 npm run lint
 npx jest --ci
 NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1 npm run build     # on this line only (H22)
-npm run test:contract                              # from task 4.1, every commit
+npm run test:contract                              # exit 0 on every commit from task 4.2; at 4.1 it must report exactly B.6's findings
 TZ=Asia/Manila RENDER_FIXTURES=compare npx jest    # every Track A refactor commit (task 6.1 on)
 npm run format:check                               # portal only. First run npx prettier --write on your changed files (POS: not the 10 listed in design §22)
 ```

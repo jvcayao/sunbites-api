@@ -1383,7 +1383,7 @@ npm run type-check                                # next typegen && tsc --noEmit
 npm run lint                                      # 0 errors; 0 warnings from task 6.8 (quality:validate)
 npx jest --ci                                     # full suite (about 5 s POS, 2 s portal)
 NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1 npm run build   # on the command line only, never exported (H22)
-npm run test:contract                             # from task 4.1, every commit: it's cheap
+npm run test:contract                             # exit 0 on every commit from task 4.2 (at 4.1 it reports B.6's findings: Appendix C.9)
 TZ=Asia/Manila RENDER_FIXTURES=compare npx jest   # every Track A refactor commit
 npm run format:check                              # portal only; POS rule below
 ```
@@ -2347,6 +2347,372 @@ describe("expectRenderFixture", () => {
     expect(() => expectRenderFixture("missing-fixture-check")).toThrow(
       "Render fixture missing-fixture-check is missing: record it in the characterization commit.",
     );
+  });
+});
+```
+
+### C.9 Task 4.1 files (verified 2026-11-14)
+
+Built on the C.8 rehearsal (both Track A bases with tasks 3.1–3.3 applied), then run against the live backend:
+- **Suites:** POS 364/364 (348 + 16), portal 132/132 (116 + 16). `tsc` 0, lint unchanged, Prettier clean.
+- **First `test:contract` run:** POS `440 responses, 31 failing, 88 nullability or sample notes, 0 exceptions`; portal `69 responses, 11 failing, 6 nullability or sample notes, 0 exceptions`.
+  - The 31 and 11 failures are exactly Appendix B.6's rows. PR 2's new test mocks added no failure, only one more note in the POS.
+  - So `test:contract` exits 1 at task 4.1 **by design**: task 4.2 resolves those failures and makes it exit 0 (§22).
+- **Capture and CI:** a second run gave the same counts, so `globalSetup` empties `.contract-capture/`, which git ignores. With `CI=true` and no fixtures, the script exits 0.
+- **The unit tests can fail.** Each of 11 mutants of `contract-check.mjs` failed at least one of the 16 tests:
+  - no literal-route sort; no K1, K3 or K5;
+  - K4, K7 or K8 failing instead of a note;
+  - no CI skip; a local skip that passes;
+  - stale exceptions ignored; 404 not generic.
+
+The files are identical in both apps.
+
+- **`.gitignore`:** directly below `/.render-fixtures/`, add `/.contract-capture/`.
+- **`__tests__/contract/capture.ts`:** Appendix C.1, copied unchanged, then `npx prettier --write` on it.
+- **`scripts/contract-check.mjs`:** Appendix C.2, copied unchanged, then `npx prettier --write` on it. The portal's Prettier check covers `.mjs` files.
+- **`__tests__/contract/exceptions.json`:** exactly `[]` and a newline.
+- **`jest.setup.ts`:** directly below `import { server } from "./__tests__/mocks/server";`, add `import "./__tests__/contract/capture";`
+- **`jest.config.ts`:** directly below `setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],`, add `globalSetup: "<rootDir>/__tests__/contract/global-setup.ts",`
+- **`package.json`:** directly below the `test:coverage` script, add `"test:contract": "CONTRACT_CAPTURE=1 jest --silent && node scripts/contract-check.mjs",`
+
+**`__tests__/contract/global-setup.ts`** (new). §4.3.1 describes it, and this is the verified file:
+
+```ts
+import fs from "node:fs";
+import path from "node:path";
+
+/** Empties .contract-capture/ at the start of a capture run (design §4.3.1). Does nothing otherwise. */
+export default function globalSetup(): void {
+  if (process.env.CONTRACT_CAPTURE === "1") {
+    fs.rmSync(path.join(process.cwd(), ".contract-capture"), {
+      recursive: true,
+      force: true,
+    });
+  }
+}
+```
+
+**`__tests__/contract/contract-check.test.ts`** (new, 16 tests). It runs the script in a temp folder with inline fixtures, captured rows, an exceptions file, and a fake `vendor/bin/sail` that prints the route list. So it needs neither Sail nor the real fixtures, and it runs in CI. `{student}` is listed before `students/deleted` on purpose, so the literal-route test fails if the script's sort is removed.
+
+```ts
+/**
+ * @jest-environment node
+ */
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+/**
+ * Runs scripts/contract-check.mjs in a temp folder: inline fixtures, captured mock rows, an
+ * exceptions file, and a fake `vendor/bin/sail` that prints the route list, so no Sail is needed.
+ */
+const SCRIPT = path.join(process.cwd(), "scripts/contract-check.mjs");
+
+// {student} comes first on purpose: the literal students/deleted must still win (D-9).
+const ROUTES = [
+  { method: "GET|HEAD", uri: "api/v1/students/{student}" },
+  { method: "GET|HEAD", uri: "api/v1/students/deleted" },
+];
+
+type Fixture = { status: number; body: unknown };
+
+interface CheckRun {
+  fixtures?: Record<string, Fixture> | null;
+  captured?: Record<string, unknown>[];
+  exceptions?: Record<string, unknown>[];
+  ci?: boolean;
+}
+
+function runCheck({
+  fixtures = {},
+  captured = [],
+  exceptions = [],
+  ci = false,
+}: CheckRun) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "contract-check-"));
+  try {
+    const api = path.join(root, "api");
+    fs.mkdirSync(path.join(api, "vendor/bin"), { recursive: true });
+    fs.writeFileSync(path.join(api, "routes.json"), JSON.stringify(ROUTES));
+    fs.writeFileSync(
+      path.join(api, "vendor/bin/sail"),
+      '#!/bin/sh\ncat "$(dirname "$0")/../../routes.json"\n',
+      { mode: 0o755 },
+    );
+
+    const fixtureDir = path.join(root, "fixtures");
+    if (fixtures !== null) {
+      fs.mkdirSync(fixtureDir);
+      for (const [name, fixture] of Object.entries(fixtures)) {
+        fs.writeFileSync(
+          path.join(fixtureDir, `${name}.json`),
+          JSON.stringify(fixture),
+        );
+      }
+    }
+
+    const captureDir = path.join(root, "capture");
+    fs.mkdirSync(captureDir);
+    fs.writeFileSync(
+      path.join(captureDir, "1.jsonl"),
+      captured
+        .map((row) => JSON.stringify({ test: "example.test.tsx", ...row }))
+        .join("\n"),
+    );
+
+    fs.mkdirSync(path.join(root, "__tests__/contract"), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, "__tests__/contract/exceptions.json"),
+      JSON.stringify(exceptions),
+    );
+
+    const result = spawnSync(process.execPath, [SCRIPT], {
+      cwd: root,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        SUNBITES_API: api,
+        SUNBITES_CONTRACT_FIXTURES: fixtureDir,
+        CONTRACT_CAPTURE_DIR: captureDir,
+        CI: ci ? "true" : "false",
+      },
+    });
+    return { status: result.status, output: result.stdout };
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const STUDENT = "get__api_v1_students_{student}";
+const studentFixture: Fixture = {
+  status: 200,
+  body: {
+    id: "number",
+    balance: "string:decimal2",
+    created_at: "string:iso8601_micro",
+    note: "null",
+    tags: "list:empty",
+    active: "bool",
+  },
+};
+const studentBody = {
+  id: 5,
+  balance: "1500.00",
+  created_at: "2026-08-15T04:00:00.000000Z",
+  note: null,
+  tags: [],
+  active: true,
+};
+
+function checkStudent(
+  body: Record<string, unknown>,
+  extra: Partial<CheckRun> = {},
+) {
+  return runCheck({
+    fixtures: { [`${STUDENT}@ok`]: studentFixture },
+    captured: [
+      {
+        method: "GET",
+        url: "http://localhost:8000/students/5",
+        status: 200,
+        body,
+      },
+    ],
+    ...extra,
+  });
+}
+
+describe("contract-check.mjs", () => {
+  it("passes a mock whose shape matches the fixture", () => {
+    const { status, output } = checkStudent(studentBody);
+
+    expect(output).toContain("contract check: 1 responses, 0 failing");
+    expect(status).toBe(0);
+  });
+
+  it("K3: fails a key the API never sends", () => {
+    const { status, output } = checkStudent({ ...studentBody, nickname: "J" });
+
+    expect(output).toContain(`K3 ${STUDENT}@ok body.nickname`);
+    expect(status).toBe(1);
+  });
+
+  it("K5: fails a decimal sent as a number", () => {
+    const { status, output } = checkStudent({ ...studentBody, balance: 1500 });
+
+    expect(output).toContain(`K5 ${STUDENT}@ok body.balance`);
+    expect(status).toBe(1);
+  });
+
+  it("K6: fails a string in the wrong format", () => {
+    const { status, output } = checkStudent({
+      ...studentBody,
+      created_at: "2026-08-15",
+    });
+
+    expect(output).toContain(`K6 ${STUDENT}@ok body.created_at`);
+    expect(status).toBe(1);
+  });
+
+  it("K-type: fails any other type difference", () => {
+    const { status, output } = checkStudent({ ...studentBody, active: 1 });
+
+    expect(output).toContain(`K-type ${STUDENT}@ok body.active`);
+    expect(status).toBe(1);
+  });
+
+  it("K4: a null where the fixture has a value is a note, not a failure", () => {
+    const { status, output } = checkStudent({ ...studentBody, id: null });
+
+    expect(output).toContain("0 failing, 1 nullability or sample notes");
+    expect(status).toBe(0);
+  });
+
+  it("K7: a value where the fixture has null is a note, not a failure", () => {
+    const { status, output } = checkStudent({ ...studentBody, note: "Hi" });
+
+    expect(output).toContain("0 failing, 1 nullability or sample notes");
+    expect(status).toBe(0);
+  });
+
+  it("K8: a list element where the fixture's list is empty is a note, not a failure", () => {
+    const { status, output } = checkStudent({ ...studentBody, tags: ["a"] });
+
+    expect(output).toContain("0 failing, 1 nullability or sample notes");
+    expect(status).toBe(0);
+  });
+
+  it("K1: fails a path the backend has no route for", () => {
+    const { status, output } = runCheck({
+      captured: [
+        {
+          method: "GET",
+          url: "http://localhost:8000/students/5/nonexistent",
+          status: 200,
+          body: {},
+        },
+      ],
+    });
+
+    expect(output).toContain("K1 GET /students/5/nonexistent");
+    expect(status).toBe(1);
+  });
+
+  it("picks the literal route students/deleted over students/{student}", () => {
+    const { status, output } = runCheck({
+      fixtures: {
+        [`${STUDENT}@ok`]: studentFixture,
+        "get__api_v1_students_deleted@ok": {
+          status: 200,
+          body: { data: "list:empty" },
+        },
+      },
+      captured: [
+        {
+          method: "GET",
+          url: "http://localhost:8000/students/deleted",
+          status: 200,
+          body: { data: [] },
+        },
+      ],
+    });
+
+    expect(output).toContain("0 failing");
+    expect(status).toBe(0);
+  });
+
+  it("K2: fails a status the route has no recorded variant for", () => {
+    const { status, output } = runCheck({
+      fixtures: { [`${STUDENT}@ok`]: studentFixture },
+      captured: [
+        {
+          method: "GET",
+          url: "http://localhost:8000/students/5",
+          status: 409,
+          body: { message: "Conflict." },
+        },
+      ],
+    });
+
+    expect(output).toContain(
+      `K2 ${STUDENT}  status 409 is not recorded for this route`,
+    );
+    expect(status).toBe(1);
+  });
+
+  it("passes a generic 404 with no recorded variant when the body has a message", () => {
+    const { status, output } = runCheck({
+      fixtures: { [`${STUDENT}@ok`]: studentFixture },
+      captured: [
+        {
+          method: "GET",
+          url: "http://localhost:8000/students/5",
+          status: 404,
+          body: { message: "Not found." },
+        },
+      ],
+    });
+
+    expect(output).toContain("0 failing");
+    expect(status).toBe(0);
+  });
+
+  it("skips with exit 0 in CI when the fixtures are missing", () => {
+    const { status, output } = runCheck({ fixtures: null, ci: true });
+
+    expect(output).toContain(
+      "skipped: contract fixtures are local only (Spec 16 §4.1.7)",
+    );
+    expect(status).toBe(0);
+  });
+
+  it("fails with exit 1 locally when the fixtures are missing", () => {
+    const { status, output } = runCheck({ fixtures: null, ci: false });
+
+    expect(output).toContain(
+      "skipped: contract fixtures are local only (Spec 16 §4.1.7)",
+    );
+    expect(status).toBe(1);
+  });
+
+  it("passes a failing finding that an exception covers", () => {
+    const { status, output } = checkStudent(
+      { ...studentBody, nickname: "J" },
+      {
+        exceptions: [
+          {
+            fixture: `${STUDENT}@ok`,
+            path: "body.nickname",
+            kind: "K3",
+            reason: "test",
+            backendRef: null,
+          },
+        ],
+      },
+    );
+
+    expect(output).toContain(
+      "0 failing, 0 nullability or sample notes, 1 exceptions",
+    );
+    expect(status).toBe(0);
+  });
+
+  it("fails a stale exception that no longer matches a finding", () => {
+    const { status, output } = checkStudent(studentBody, {
+      exceptions: [
+        {
+          fixture: `${STUDENT}@ok`,
+          path: "body.nickname",
+          kind: "K3",
+          reason: "test",
+          backendRef: null,
+        },
+      ],
+    });
+
+    expect(output).toContain(`STALE EXCEPTION K3 ${STUDENT}@ok body.nickname`);
+    expect(status).toBe(1);
   });
 });
 ```
