@@ -2154,6 +2154,203 @@ lines.sort((a, b) => (a.startsWith("critical") === b.startsWith("critical") ? a.
 console.log(lines.join("\n"));
 ```
 
+### C.8 Task 3.3 files (verified 2026-11-14)
+
+Built on copies of both Track A bases (POS `2005b91`, portal `d46d719`) with tasks 3.1 and 3.2 applied, then run:
+- **POS:** 348/348; with `TEST_CLOCK=2026-01-31T04:00:00Z`, `new Date()` returned exactly that time; also 348/348 under `TZ=Asia/Manila TEST_CLOCK=…` and under `RENDER_FIXTURES=compare`.
+- **Portal:** 116/116.
+- **Both apps:** `tsc` 0, lint unchanged (the portal's `coverage/` warning was already gone after 3.2), Prettier clean, `next build` succeeds, `test:coverage` passes with the new thresholds.
+- **Each normaliser test fails when its rule is removed.** Six mutants of `render-fixture.ts` were tried, and each failed exactly one test.
+
+The files are identical in both apps except the thresholds.
+
+**`.gitignore`:** under `# testing`, directly below `/coverage`, add `/.render-fixtures/`.
+
+**`__tests__/render-fixture.ts`:** Appendix C.3, copied unchanged, then `npx prettier --write` on it. Prettier changes only the layout, and the portal must stay Prettier-clean.
+
+**`__tests__/clock.ts`** (new). `FakeableAPI` is the global type that `@types/jest` declares. Typing it through `Parameters<typeof jest.useFakeTimers>` fails to compile, because that parameter is a union with the legacy options.
+
+```ts
+/**
+ * Timers a test must keep real when it fixes the date (H10), so that only `Date` is faked.
+ * Faking them hangs user-event, waitFor and MSW. Use it as
+ * `jest.useFakeTimers({ now: new Date("2026-08-15T04:00:00Z"), doNotFake: DO_NOT_FAKE })`.
+ * jest.config.ts repeats this list as a literal, because it can't import a TypeScript file.
+ */
+export const DO_NOT_FAKE: FakeableAPI[] = [
+  "hrtime",
+  "nextTick",
+  "performance",
+  "queueMicrotask",
+  "requestAnimationFrame",
+  "cancelAnimationFrame",
+  "requestIdleCallback",
+  "cancelIdleCallback",
+  "setImmediate",
+  "clearImmediate",
+  "setInterval",
+  "clearInterval",
+  "setTimeout",
+  "clearTimeout",
+];
+```
+
+**`jest.config.ts`.** This is the exact diff in the POS. The portal's diff is the same, except its old thresholds (`branches: 80, functions: 46, lines: 80, statements: 80`) and new ones:
+
+```diff
+@@ -17,9 +17,43 @@ const config: Config = {
+     "^@/(.*)$": "<rootDir>/$1",
+   },
+   testMatch: ["**/*.test.{ts,tsx}"],
++  collectCoverageFrom: [
++    "app/**/*.{ts,tsx}",
++    "components/**/*.{ts,tsx}",
++    "hooks/**/*.{ts,tsx}",
++    "lib/**/*.{ts,tsx}",
++    "!**/*.test.{ts,tsx}",
++    "!**/*.d.ts",
++    "!components/ui/**",
++  ],
+   coverageThreshold: {
+-    global: { branches: 72, functions: 40, lines: 77, statements: 77 },
++    global: { branches: 72, functions: 43, lines: 56, statements: 56 },
+   },
++  // Render fixtures and the faked-clock sweep pin Date before any module loads (design §6.2, D-10).
++  ...(process.env.RENDER_FIXTURES || process.env.TEST_CLOCK
++    ? {
++        fakeTimers: {
++          enableGlobally: true,
++          now: Date.parse(process.env.TEST_CLOCK ?? "2026-08-15T04:00:00Z"),
++          doNotFake: [
++            "hrtime",
++            "nextTick",
++            "performance",
++            "queueMicrotask",
++            "requestAnimationFrame",
++            "cancelAnimationFrame",
++            "requestIdleCallback",
++            "cancelIdleCallback",
++            "setImmediate",
++            "clearImmediate",
++            "setInterval",
++            "clearInterval",
++            "setTimeout",
++            "clearTimeout",
++          ],
++        },
++      }
++    : {}),
+ };
+ 
+ export default createJestConfig(config);
+```
+
+**Thresholds.** Re-baselined once to the measured values, rounded down. Coverage numbers moved by up to 0.1 between identical runs, so round down your own measurement; if it rounds to different integers than these, stop and report.
+
+| App | Measured: statements, branches, functions, lines | New `global` | Old `global` |
+|---|---|---|---|
+| POS | 56.62–56.65, 72.09–72.18, 43.57–43.67, 56.62–56.65 | `branches: 72, functions: 43, lines: 56, statements: 56` | `72, 40, 77, 77` |
+| Portal | 48.45, 80.09, 45.58, 48.45 | `branches: 80, functions: 45, lines: 48, statements: 48` | `80, 46, 80, 80` |
+
+**`__tests__/render-fixture.test.ts`** (new, 8 tests: 6 for the normaliser rules, then the no-op when `RENDER_FIXTURES` is unset and the missing-fixture message in compare mode):
+
+```ts
+import fs from "node:fs";
+import path from "node:path";
+
+import { expectRenderFixture, normaliseRenderedHtml } from "./render-fixture";
+
+describe("normaliseRenderedHtml", () => {
+  it("numbers ids in document order and rewrites every reference to them", () => {
+    const html =
+      '<label for="r1">A</label><input id="r1">' +
+      '<div id="r2" aria-labelledby="r1 r2" aria-describedby="r2" aria-controls="r1" ' +
+      'aria-owns="r2" aria-activedescendant="r1"></div>' +
+      '<table><tbody><tr><td headers="r1 r2"></td></tr></tbody></table><a href="#r2">jump</a><a href="#elsewhere">out</a>';
+
+    expect(normaliseRenderedHtml(html)).toBe(
+      '<label for="id-1">A</label><input id="id-1">' +
+        '<div id="id-2" aria-labelledby="id-1 id-2" aria-describedby="id-2" aria-controls="id-1" ' +
+        'aria-owns="id-2" aria-activedescendant="id-1"></div>' +
+        '<table><tbody><tr><td headers="id-1 id-2"></td></tr></tbody></table><a href="#id-2">jump</a><a href="#elsewhere">out</a>',
+    );
+  });
+
+  it("removes the one-frame Base UI animation attributes", () => {
+    expect(
+      normaliseRenderedHtml(
+        '<div data-starting-style="" data-open=""></div><div data-ending-style=""></div>',
+      ),
+    ).toBe('<div data-open=""></div><div></div>');
+  });
+
+  it("replaces the generated data-rootownerid value", () => {
+    expect(normaliseRenderedHtml('<div data-rootownerid="«r3»"></div>')).toBe(
+      '<div data-rootownerid="owner"></div>',
+    );
+  });
+
+  it("drops transition: none from inline styles, and the style when nothing else is left", () => {
+    expect(
+      normaliseRenderedHtml(
+        '<div style="position: fixed; transition: none; top: 0px;"></div><span style="transition: none;"></span>',
+      ),
+    ).toBe('<div style="position: fixed; top: 0px;"></div><span></span>');
+  });
+
+  it("replaces blob: URLs", () => {
+    expect(
+      normaliseRenderedHtml(
+        '<img src="blob:http://localhost/0f1e2d3c-aaaa-bbbb-cccc-123456789abc" alt="Photo">',
+      ),
+    ).toBe('<img src="blob:URL" alt="Photo">');
+  });
+
+  it("leaves classes, other attributes, attribute order and whitespace exactly as they were", () => {
+    const html =
+      '<button type="button" class="rounded-lg  border bg-card p-4" data-state="open" aria-expanded="true">\n  Save  </button>';
+
+    expect(normaliseRenderedHtml(html)).toBe(html);
+  });
+});
+
+describe("expectRenderFixture", () => {
+  const fixturePath = (name: string) =>
+    path.join(
+      process.cwd(),
+      ".render-fixtures",
+      path.relative(process.cwd(), expect.getState().testPath as string),
+      `${name}.html`,
+    );
+  const originalMode = process.env.RENDER_FIXTURES;
+
+  afterEach(() => {
+    if (originalMode === undefined) {
+      delete process.env.RENDER_FIXTURES;
+    } else {
+      process.env.RENDER_FIXTURES = originalMode;
+    }
+  });
+
+  it("does nothing when RENDER_FIXTURES is unset", () => {
+    delete process.env.RENDER_FIXTURES;
+    document.body.innerHTML = "<p>Hello</p>";
+
+    expect(() => expectRenderFixture("unset-mode-check")).not.toThrow();
+    expect(fs.existsSync(fixturePath("unset-mode-check"))).toBe(false);
+  });
+
+  it("fails with the record-it message when a fixture is missing in compare mode", () => {
+    process.env.RENDER_FIXTURES = "compare";
+    document.body.innerHTML = "<p>Hello</p>";
+
+    expect(() => expectRenderFixture("missing-fixture-check")).toThrow(
+      "Render fixture missing-fixture-check is missing: record it in the characterization commit.",
+    );
+  });
+});
+```
+
 ## Appendix D: Verified PR 2 test code (POS)
 
 Written on 2026-11-08 from §5.1, §5.3 and §5.5 alone, then run on GitHub's POS `staging` (`4141382`) plus the PR 1 upgrade and task 1.2. Each file failed as its task says before the fix, and passed after it. The whole PR 2 rehearsal then gave 340/340 three runs in a row, 340/340 with `TZ=UTC`, `tsc` 0, the same 7 lint warnings as before (0 errors), and a successful `next build`. Copy these exactly. The portal's F-16 tests are in §5.6.

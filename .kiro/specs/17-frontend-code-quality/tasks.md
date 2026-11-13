@@ -127,21 +127,21 @@
 Unless a sub-task names one app, it runs in both: POS first, then portal, one commit per app. Each app's commit is its own stop-and-report step.
 
 - [ ] 3. Foundations
-  - [ ] 3.1 Upgrade `undici` in the Jest polyfill (design §13.4, D-5)
+  - [x] 3.1 Upgrade `undici` in the Jest polyfill (design §13.4, D-5) (POS `fd9340e`, portal `2d935d0`, accepted 2026-11-14)
     - devDependency `undici` `^5.29.0` → `^6.29.1`. `jest.polyfills.ts` stays unchanged. Verified on Node 26 and Node 20.
     - IF MSW or any test fails on undici 6 THEN stop and report.
     - Tests: the full suite passes 3 consecutive runs; full `npm audit` reports no high or critical.
     - Commit `chore(test): upgrade undici to 6.29.1 in the Jest polyfill`.
     - _Requirements: 11.4_
-  - [ ] 3.2 TypeScript, ESLint and CI (design §13.1–§13.3, D-8)
+  - [ ] 3.2 TypeScript, ESLint and CI (design §13.1–§13.3, D-8) (POS `c0162d0` accepted 2026-11-14)
     - `tsconfig.json` options per design §13.2. `"type-check": "next typegen && tsc --noEmit"`. Portal `eslint.config.mjs` ignores `coverage/**`. `pr.yml` gains the Build step.
     - Tests: type-check, lint and build pass; the suite passes unchanged.
     - Commit `chore: modernise tsconfig, add build to PR CI`.
     - _Requirements: 11.1, 11.2, 11.3_
   - [ ] 3.3 Coverage and render-fixture tooling (design §6.2, §6.3)
-    - `collectCoverageFrom` per design §6.3. Run `npm run test:coverage`, and re-baseline the thresholds once to the new measurement, rounded down (record the old and new numbers in the commit body).
-    - Add `.render-fixtures/` to `.gitignore` first (H27). Copy design Appendix C.3 to `__tests__/render-fixture.ts`. Add `__tests__/clock.ts` and the `fakeTimers` switch in `jest.config.ts` (design §6.2).
-    - Tests: unit-test `normaliseRenderedHtml` in `__tests__/render-fixture.test.ts`: ids and every referencing attribute; `data-starting-style`, `data-ending-style`, `data-rootownerid`; `transition: none` and an emptied `style`; `blob:`; and that classes and other attributes stay untouched. Also: no-op when `RENDER_FIXTURES` is unset, and the missing-fixture message in compare mode.
+    - **Copy design Appendix C.8: it has every file and the exact `jest.config.ts` diff, verified on 2026-11-14.** `collectCoverageFrom` per design §6.3. Run `npm run test:coverage`, and re-baseline the thresholds once to the new measurement, rounded down: POS `72, 43, 56, 56`, portal `80, 45, 48, 48` (branches, functions, lines, statements). Record the old and new numbers in the commit body.
+    - Add `/.render-fixtures/` to `.gitignore` first (H27). Copy design Appendix C.3 to `__tests__/render-fixture.ts`, then run Prettier on it. Add `__tests__/clock.ts` and the `fakeTimers` switch in `jest.config.ts` (design §6.2), both as in Appendix C.8.
+    - Tests: copy `__tests__/render-fixture.test.ts` from Appendix C.8. It unit-tests `normaliseRenderedHtml`: ids and every referencing attribute; `data-starting-style`, `data-ending-style`, `data-rootownerid`; `transition: none` and an emptied `style`; `blob:`; and that classes and other attributes stay untouched. Also: no-op when `RENDER_FIXTURES` is unset, and the missing-fixture message in compare mode.
     - Commit `test: count every source file in coverage; add render fixtures`.
     - _Requirements: 4.4, 4.5_
 
