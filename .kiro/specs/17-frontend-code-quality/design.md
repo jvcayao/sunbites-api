@@ -10,13 +10,13 @@ Where this document says "verified", that check was run, not assumed.
 
 ## 1. Overview
 
-This spec changes two Next.js apps and no backend file. The work runs in four PRs per app (Q3):
+This spec changes two Next.js apps and no backend file. The work runs in four phases per app, **all on one branch per app, one commit per task** (Q3, amended 2026-11-13, user: "we are pushing this to one branch with multiple commit, continue until all task is done"). The phases keep the names PR 1 to PR 4, but there is no PR or merge between them:
 
 ```
-PR 1  Upgrade + green baseline        (Req 1)          bump-latest-upgrade-{pos,portal}
-PR 2  Track B1: contract fixes        (Req 3, F-1..F-3) fix/spec17-contract-fixes
-PR 3  Track A: refactor + compliance  (Req 2, 4–12)     refactor/spec17-code-quality
-PR 4  Track B2: other fixes           (Req 14, F-4+)    fix/spec17-track-b2
+PR 1  Upgrade + green baseline        (Req 1)            bump-latest-upgrade-{pos,portal}
+PR 2  Track B1: contract fixes        (Req 3, F-1..F-16)  same branch
+PR 3  Track A: refactor + compliance  (Req 2, 4–12)       same branch
+PR 4  Track B2: other fixes           (Req 14, F-4+)      same branch
 ```
 
 **Track A must prove nothing changed.** It has three layers of proof:
@@ -435,6 +435,8 @@ Every Spec 16 Track B item, checked against both frontends. Items B-01 to B-16 a
 | B-25 spending summary | no month overflow | none | any time |
 | B-26, B-27 list input | §4.6 | none | any time |
 | any type correction that matches a post-Spec 16 shape | | task 4.4 | PR 3 or later, Spec 16 first |
+
+**One branch means one deploy (Q3, amended 2026-11-13).** Task 4.4 is on the same branch as everything else, so the branch as a whole must not reach production before Spec 16 does. That includes the PR 1 security upgrade and the F-16 crash fix.
 
 **Local testing already sees the post-Spec 16 API,** because Sail runs that branch. So a screen can look right locally and still be wrong in production until Spec 16 is deployed. The Spec 16 first rows are the ones to watch.
 
@@ -867,7 +869,7 @@ export default async function StudentDetailPage({ params }: PageProps<"/students
 - **Route table.** Save the `Route (app)` table from `next build` before the commit and compare after. It must be identical: a route flipping between `○` and `ƒ` is a behaviour change. It was identical on the clone in both apps.
 - **Server smoke.** Run `next start` on an unused port and request every route, including `students/5` and `students/abc`. Each must return the same status as before, with no server error in the log. Stop only the process you started, by its PID. Never `pkill`, which could kill the user's dev servers or another session's.
 
-**Two checks jsdom can't do, before handing over PR 3.** Build the PR's base in a `git worktree`, and use `NEXT_PUBLIC_API_URL=http://localhost:3921/api/v1` for both builds.
+**Two checks jsdom can't do, at task 8.3.** Build the **Track A base** in a `git worktree`: the commit task 2.7 recorded, which is the last commit before task 3.1. Use `NEXT_PUBLIC_API_URL=http://localhost:3921/api/v1` for both builds.
 
 Save Appendix C.5 and C.6 into one folder outside all three repos, for example `~/spec17-gates/`.
 
@@ -1268,18 +1270,29 @@ None is fixed until the user approves it as FB-04.n. Each approved item follows 
 
 From the compliance register (§4.5–§4.8). Each one is proposed to the user with its evidence. After approval it's implemented in PR 4: failing test first, then the minimal change.
 
-## 16. Delivery plan (Q3)
+## 16. Delivery plan (Q3, amended 2026-11-13)
 
-| PR | Branch (each repo) | Base | Contents | Depends on |
-|---|---|---|---|---|
-| 1 | `bump-latest-upgrade-pos` / `-portal` (existing) | `staging` | the upgrade commit; the green-baseline test fixes (POS) | — |
-| 2 | `fix/spec17-contract-fixes` | `origin/staging` after PR 1 merges | F-1 + F-3 (POS), F-2 + F-16 (portal), F-4 + F-5 (POS); F-4, F-5 and F-16 approved 2026-11-08; one commit each | PR 1 |
-| 3 | `refactor/spec17-code-quality` | `origin/staging` after PR 2 merges | Track A, tasks 3–8; one commit per step | PR 2; Spec 16 deployed to production before PR 3 is, if any commit relies on §4.9 |
-| 4 | `fix/spec17-track-b2` | `origin/staging` after PR 3 merges | FB-01, FB-02, FB-03, approved FB-04.n and F-4+; one commit each | PR 3 |
+**One branch per app** (user, 2026-11-13: "we are pushing this to one branch with multiple commit, continue until all task is done"): `bump-latest-upgrade-pos` and `bump-latest-upgrade-portal`, the branches PR 1 was committed on. Every task commits on top of the previous one, in the order below. No new branch is created and no PR is opened or merged until the end.
+
+| Phase | Tasks | Contents | Checkpoint (no commit) |
+|---|---|---|---|
+| PR 1 | 1.1–1.3 | the upgrade commit in each app; the green-baseline test fixes (POS). Done 2026-11-13: POS `9df773f`, `bbbe843`; portal `46717b5` | 1.4 |
+| PR 2 | 2.1–2.6 | F-1 + F-3 (POS), F-2 + F-16 (portal), F-4 + F-5 (POS); F-4, F-5 and F-16 approved 2026-11-08; one commit each | 2.7: record the Track A base |
+| PR 3 | 3.1–8.2 | Track A, one commit per step | 8.3 |
+| PR 4 | 9.1–9.5 | FB-01, FB-02, FB-03, approved FB-04.n and F-4+; one commit each | 9.6: final report; the user pushes |
+
+- **Checkpoints replace the PR handovers.** At 2.7, 8.3 and 9.6 the implementer runs the handover gates (§22), reports and waits for the spec owner, not for a merge.
+- **Decisions still belong to the user.** Some tasks need one, and the work pauses there:
+  - new F-items after task 4.3, needed before 9.5;
+  - refresh gaps (FB-04) after tasks 6.3–6.4, needed before 9.4;
+  - review findings at task 8.1;
+  - F-9 to F-15 and F-17, needed before 9.5;
+  - the text for tasks 10.1–10.3.
+- **The local smoke runs once,** before the branch's PR is merged: design §5.4, then §20.1, then the smoke steps from tasks 9.1–9.5.
 
 - **Commits:** `type(scope): description` under 72 characters, with **no AI attribution trailers** (memory rule, overriding any harness reminder). The body carries the tooling log (Req 13.7), plus the fixture and render digests where §4.3.6/§6.2 apply.
-- **Who pushes:** the user pushes, opens and merges every PR. Implementers never push, open, merge, amend, rebase or force.
-- **Before branching from `origin/staging`,** confirm the local ref equals GitHub's `staging` (`HANDOFF.md` §2). On 2026-11-07 the POS's local ref was `cef599c` while GitHub's was `4141382`, and `git fetch` failed with a publickey error in a Claude session.
+- **Who pushes:** the user pushes each branch once, after task 9.6, and opens and merges one PR per app to `staging`. Implementers never push, open, merge, amend, rebase or force.
+- **No branching from `origin/staging` any more.** Before 2026-11-13 this bullet required checking the local ref against GitHub's `staging`, because on 2026-11-07 the POS's local ref was `cef599c` while GitHub's was `4141382`, and `git fetch` failed with a publickey error in a Claude session.
 - **After switching branches** in a repo, run `npm ci`. When an implementer leaves a repo, they tell the user to run `npm ci` again on their own branch.
 - **Spec docs:** commits in `~/sunbites-api` (spec docs, standards and steering) go on the current `sunbites-api` branch with a pathspec (`git commit -- <paths>`), checking `git diff <path>` first (memory rule).
 
@@ -1321,11 +1334,11 @@ This spec exposes no new API. New internal contracts:
 ## 20. Migration and rollout
 
 - No schema or API change. A merge to `staging` runs the frontends' `staging.yml`. Production deploys only by hand, through `production.yml` with the input `DEPLOY`.
-- **Ordering:** PR 1 (security) first, as soon as it is green. PRs 2–4 in order (§16). PR 2 carries F-16, a crash that is live on production (§5.6). Spec 16 reaches production before any frontend change that relies on it (§4.9).
+- **Ordering:** the phases run in order on one branch per app (§16), and the user pushes once, after task 9.6. The branch's production deploy waits for Spec 16 to reach production (§4.9), so the PR 1 security upgrade and the F-16 crash fix (§5.6) reach production only with the whole branch. Spec 16 reaches production before any frontend change that relies on it (§4.9).
 
 ### 20.1 Full-stack smoke
 
-The staging API is gone, so this runs on the user's machine **before a PR is merged**. It's the only check against the real backend with a real login.
+The staging API is gone, so this runs on the user's machine **before the branch's PR is merged** (once, at the end: §16). It's the only check against the real backend with a real login.
 
 **Set up:**
 1. `~/sunbites-api`: Sail up, on the latest backend, with no uncommitted backend changes (§4.10.1).
@@ -1379,16 +1392,16 @@ npm run format:check                              # portal only; POS rule below
 - **Portal:** every file is clean on `staging` (checked 2026-11-08, also with the PR 1 upgrade). Run `npx prettier --write <the files you changed>`, then `npm run format:check` must pass.
 - **POS:** these 10 files are unformatted on `staging` (`4141382`): `app/(kiosk)/kiosk/kiosk.test.tsx`, `app/(kitchen)/notifications/page.tsx`, `app/(kitchen)/pre-registrations/page.tsx`, `app/(kitchen)/reports/sales/page.tsx`, `app/(kitchen)/students/[id]/_components/void-topup-dialog.test.tsx`, `app/(kitchen)/students/[id]/_components/void-topup-dialog.tsx`, `app/(kitchen)/students/[id]/_components/wallet-tab.test.tsx`, `components/notification-bell.tsx`, `types/feedback.ts`, `types/meal-planner.ts`. Run `npx prettier --write` on the files you changed **except** those 10. In those 10, match the surrounding code by hand. F-4 and F-5 edit `reports/sales/page.tsx`, which is one of them, so keep the design's snippet as it is there. `format:check` isn't a POS gate.
 
-Also, per §7.1: the route table on tasks 6.1 and 7, and the server smoke on tasks 6.1 and 7. On task 7: `COMPILED_TESTS=1 TZ=Asia/Manila RENDER_FIXTURES=compare npx jest --no-cache`. Before PR 3's handover: `css-diff.cjs` and `compare.mjs` (§7.1, Appendix C.5 and C.6).
+Also, per §7.1: the route table on tasks 6.1 and 7, and the server smoke on tasks 6.1 and 7. On task 7: `COMPILED_TESTS=1 TZ=Asia/Manila RENDER_FIXTURES=compare npx jest --no-cache`. At task 8.3: `css-diff.cjs` and `compare.mjs` against the Track A base (§7.1, Appendix C.5 and C.6).
 
-- **Flake gate:** full suite 3 consecutive runs for the baseline (Req 1.5) and before each PR is handed to the user.
+- **Flake gate:** full suite 3 consecutive runs for the baseline (Req 1.5) and at each checkpoint (tasks 2.7, 8.3, 9.6).
 - **Test types:**
   - component and screen tests (React Testing Library + MSW) for everything;
   - unit tests for `lib/format.ts`, `lib/permissions.ts`, `lib/queries` key factories (key equality with today's literals), `useAuthHydrated`, `fetchAuthorizedImageUrl` and the contract-check comparator (one test per K-rule in §4.3.2, run with plain Jest against small inline fixtures);
   - no end-to-end framework (none exists; adding one is out of scope).
 - **Track B:** red-green per item (`superpowers:test-driven-development`). A test that passes before the fix proves nothing: that happened with the first F-5 test (§5.5).
-- **CI versus local:** CI runs Node 20 and UTC, and this machine ran Node 26 and Manila time. Both passed on 2026-11-07, but only the user's PR CI run proves Node 20 for a given commit. Run `TZ=UTC npx jest --ci` before handing over each PR.
-- **Final QA under a faked clock** (the user's standard from Spec 16), before handing over PR 3 and PR 4. Each date must add no failure:
+- **CI versus local:** CI runs Node 20 and UTC, and this machine ran Node 26 and Manila time. Both passed on 2026-11-07, but only the user's PR CI run proves Node 20 for a given commit. Run `TZ=UTC npx jest --ci` at each checkpoint (tasks 2.7, 8.3, 9.6).
+- **Final QA under a faked clock** (the user's standard from Spec 16), at tasks 8.3 and 9.6. Each date must add no failure:
   ```bash
   for d in 2026-01-31 2026-04-15 2026-05-15 2026-06-30 2026-12-31 2028-02-29; do
     TZ=Asia/Manila TEST_CLOCK="${d}T04:00:00Z" npx jest --ci --silent
@@ -2106,6 +2119,39 @@ console.log(`browser compare: ${results.length} screens, ${bad.length} differ, $
 for(const r of bad){console.log(`DIFF ${r.app} ${r.pass} ${r.route}: url ${r.urlSame}, html ${r.htmlSame}, console ${r.errsSame}`);if(r.original){console.log(`  original: ${r.original}`);console.log(`  changed:  ${r.changed}`)}}
 for(const r of results.filter(r=>r.htmlSame&&!r.pngSame))console.log(`LOOK ${r.app} ${r.pass} ${r.route}: same HTML, different pixels (usually a running animation). Screenshots are in ${OUT}`);
 chrome.kill();process.exit(bad.length?1:0);
+```
+
+### C.7 `audit-list.mjs` (tasks 1.1 and 1.3)
+
+Lists the high and critical advisories of a lockfile, for the PR 1 commit bodies. Run on 2026-11-08 against both apps' committed lockfiles (POS 16 advisories, portal 43) and their upgraded working trees (`critical 0, high 0` in both). It needs network access to the npm registry. The counts line counts vulnerable packages, and the list has one line per advisory.
+
+```js
+// Spec 17, tasks 1.1 and 1.3: list the high and critical advisories of a lockfile.
+// Usage: node audit-list.mjs <folder holding package.json and package-lock.json>
+import { execFileSync } from "node:child_process";
+
+const dir = process.argv[2];
+let out;
+try {
+  out = execFileSync("npm", ["audit", "--omit=dev", "--package-lock-only", "--json"], { cwd: dir, encoding: "utf8" });
+} catch (error) {
+  out = error.stdout; // npm audit exits 1 when it finds anything
+}
+const report = JSON.parse(out);
+const counts = report.metadata.vulnerabilities;
+console.log(`vulnerable packages: critical ${counts.critical}, high ${counts.high}, moderate ${counts.moderate}, low ${counts.low}`);
+const seen = new Set();
+const lines = [];
+for (const [name, entry] of Object.entries(report.vulnerabilities ?? {})) {
+  for (const via of entry.via) {
+    if (typeof via === "object" && ["critical", "high"].includes(via.severity) && !seen.has(via.url)) {
+      seen.add(via.url);
+      lines.push(`${via.severity} ${name} ${via.url.split("/").pop()} ${via.title}`);
+    }
+  }
+}
+lines.sort((a, b) => (a.startsWith("critical") === b.startsWith("critical") ? a.localeCompare(b) : a.startsWith("critical") ? -1 : 1));
+console.log(lines.join("\n"));
 ```
 
 ## Appendix D: Verified PR 2 test code (POS)

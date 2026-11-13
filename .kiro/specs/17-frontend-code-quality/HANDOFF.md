@@ -45,15 +45,7 @@ node --version
 - **All clear:** the branch, sha and version give your commit body's line, `Backend: <branch> <sha>, Laravel <version>`.
 - **Tree not clean, outside tasks 1.1 and 1.3:** stop and ask. Never stash, discard or carry the user's work.
 
-**Before creating a branch** (first step of PR 2, PR 3 and PR 4, in each repo), confirm your `origin/staging` is current:
-
-```bash
-git fetch origin
-git rev-parse origin/staging
-gh api repos/jvcayao/<sunbites-pos|sunbites-portal>/branches/staging --jq .commit.sha
-```
-
-The two SHAs must match. On 2026-11-07 `git fetch` failed with `Permission denied (publickey)` in a Claude session, and the POS's local `origin/staging` was `cef599c` (2026-07-01) while GitHub's was `4141382` (2026-08-05). If the fetch fails or the SHAs differ, stop and ask the user to fetch. Never branch from a stale ref.
+**No new branches** (Q3, amended 2026-11-13, user: "we are pushing this to one branch with multiple commit, continue until all task is done"). Every task commits on the branch PR 1 used: `bump-latest-upgrade-pos` in the POS, `bump-latest-upgrade-portal` in the portal. Before every step, `git branch --show-current` must print that branch; if not, stop. You never use `origin/staging`, so don't fetch.
 
 **Before your first step in each repo only,** run `npm ci` and the gates in §5.3. Baselines are in design §1.3. In the POS, only `feedback.test.tsx` and `settle-credit-dialog.test.tsx` may fail (task 1.2 fixes them). Any other failure before you change anything: stop and report.
 
@@ -117,7 +109,7 @@ Design §4.10.3 has the two commands, one for staff routes and one for parent ro
 
 **Commands.** The frontends are plain Node projects: use `npm` and `npx`, not Sail. Sail only applies in `~/sunbites-api`, where you use it for the backend checks, the direct calls, and the routes.
 
-**Verified scripts.** Design Appendix C holds the code that was run: `capture.ts`, `contract-check.mjs`, `render-fixture.ts`, `compile-report.cjs`, `css-diff.cjs` and the browser gate. Copy them where the task says, unchanged. Don't rewrite them from the design's description. Scripts that don't go into an app go in `~/spec17-gates/`, outside all three repos.
+**Verified scripts.** Design Appendix C holds the code that was run: `capture.ts`, `contract-check.mjs`, `render-fixture.ts`, `compile-report.cjs`, `css-diff.cjs`, the browser gate, and `audit-list.mjs` (the PR 1 advisory list). Copy them where the task says, unchanged. Don't rewrite them from the design's description. Scripts that don't go into an app go in `~/spec17-gates/`, outside all three repos.
 
 **Traps that cost real time when this was tested (design §3):**
 - **Paths:** `npx jest "app/(kitchen)/x/[id]/a.test.tsx"` finds no tests, because Jest reads it as a regex. Use `npx jest --runTestsByPath "<path>"` (H23).
@@ -132,7 +124,7 @@ Design §4.10.3 has the two commands, one for staff routes and one for parent ro
 
 **Never:**
 - edit `~/sunbites-api`, including ticking `tasks.md`. The spec owner ticks boxes and edits spec docs
-- run the backend test suite or any Artisan command. You don't need them, and the test database is shared with other sessions
+- run any backend command except these read-only ones the spec names: `vendor/bin/sail artisan --version` (§2), `route:list` (design §4.10.4), design §4.10.3's rolled-back direct calls (GET routes only), and the contract suite on SQLite in memory (design §4.10.2) when §2 tells you to. Never `php artisan test`, migrations or any other Artisan command, and never the MySQL suite: the test database is shared with other sessions
 - run `pkill` or `killall`, which could stop the user's dev servers or another session's. Start a server, keep its PID, and stop only that PID
 - use `git stash`, including to get at old code. Use `git worktree`
 - edit `components/ui/*` in Track A (H20), or import across repos (H16)
@@ -162,7 +154,7 @@ TZ=Asia/Manila RENDER_FIXTURES=compare npx jest    # every Track A refactor comm
 npm run format:check                               # portal only. First run npx prettier --write on your changed files (POS: not the 10 listed in design §22)
 ```
 
-Extra for tasks 6.1 and 7: the route table must be identical, and the server smoke must pass (design §7.1). Extra for task 7: `COMPILED_TESTS=1 TZ=Asia/Manila RENDER_FIXTURES=compare npx jest --no-cache` (design §12). Before each PR handover: `TZ=UTC npx jest --ci`. Before PR 3's and PR 4's handover, also the faked-clock sweep (design §22). It needs the `TEST_CLOCK` switch that task 3.3 adds to `jest.config.ts`; before that, the sweep tests nothing, so don't run it for PR 1 or PR 2. Before PR 3's handover: `css-diff.cjs` and `compare.mjs` (design §7.1, Appendix C.5 and C.6).
+Extra for tasks 6.1 and 7: the route table must be identical, and the server smoke must pass (design §7.1). Extra for task 7: `COMPILED_TESTS=1 TZ=Asia/Manila RENDER_FIXTURES=compare npx jest --no-cache` (design §12). At each checkpoint (tasks 2.7, 8.3, 9.6): `TZ=UTC npx jest --ci`. At 8.3 and 9.6, also the faked-clock sweep (design §22). It needs the `TEST_CLOCK` switch that task 3.3 adds to `jest.config.ts`; before that, the sweep tests nothing, so don't run it at 2.7. At 8.3: `css-diff.cjs` and `compare.mjs` against the Track A base (design §7.1, Appendix C.5 and C.6).
 
 Then:
 1. **Digests.**
@@ -173,7 +165,7 @@ Then:
      (cd .render-fixtures && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) | shasum -a 256 | cut -c1-64
      ```
      A refactor commit's digest must equal the previous commit's.
-2. **Flake gate.** Run the full suite 3 times in a row for the baselines (tasks 1.2, 1.3), for `undici` (task 3.1), and before each PR is handed over (design §22).
+2. **Flake gate.** Run the full suite 3 times in a row for the baselines (tasks 1.2, 1.3), for `undici` (task 3.1), and at each checkpoint (design §22).
 3. **Hazard review.** Re-read `git diff` against every hazard the task names. Write one line per hazard in your report.
 4. **Size check** (tasks 6.2 and 8.3): the design §8 command prints none of the files the step covered.
 
@@ -198,9 +190,9 @@ Each row is one commit per app, unless it says otherwise. "Both" means POS first
 | 1.1 | POS | `bump-latest-upgrade-pos` | `chore(deps): upgrade Next 16.4.3 and React 19.3.1` |
 | 1.2 | POS | same | `test: make feedback toast and settle-credit tests deterministic` |
 | 1.3 | Portal | `bump-latest-upgrade-portal` | `chore(deps): refresh lockfile and upgrade Next 16.4.3 and React 19.3.1` |
-| 1.4 | both | | no commit. Report. The user pushes and opens PR 1 in each repo. **Wait for the merge** |
+| 1.4 | both | | no commit. Report. Done 2026-11-13. No push: continue with 2.1 when the spec owner says |
 
-### PR 2: Track B1 (branch `fix/spec17-contract-fixes`, from `origin/staging` after PR 1 merges)
+### PR 2 phase: Track B1 (same branch, after task 1.4)
 
 Copy the test code; don't write tests from the prose. Portal F-16: design §5.6. POS F-1, F-3, F-4, F-5: design Appendix D, which also says which test goes in which commit. All of it was run on 2026-11-08 against `staging` plus the PR 1 upgrade.
 
@@ -212,9 +204,9 @@ Copy the test code; don't write tests from the prose. Portal F-16: design §5.6.
 | 2.4 | POS | approved 2026-11-08: `fix(reports): F-4 send is_walk_in for the customer filter` |
 | 2.5 | POS | approved 2026-11-08: `fix(reports): F-5 format sales and billing money with separators` |
 | 2.6 | Portal | approved 2026-11-08: `fix(portal): F-16 show unenrolled students instead of crashing` |
-| 2.7 | both | no commit. Report with the design §5.4 smoke steps, which the user runs locally (design §20.1). The user opens PR 2. **Wait for the merge** |
+| 2.7 | both | no commit. **Checkpoint:** §5.3's checkpoint gates, record each repo's `git rev-parse --short HEAD` as the Track A base, and report with the design §5.4 smoke steps. The user runs them before merging the branch, at the end. Continue when the spec owner says |
 
-### PR 3: Track A (branch `refactor/spec17-code-quality`, from `origin/staging` after PR 2 merges)
+### PR 3 phase: Track A (same branch, after task 2.7)
 
 | Task | App | Commit subject |
 |---|---|---|
@@ -239,9 +231,9 @@ Copy the test code; don't write tests from the prose. Portal F-16: design §5.6.
 | 7 | both | `perf: enable the React Compiler` |
 | 8.1 | both | the spec owner runs the read-only review. Each finding the user approves becomes a task 8.1.n, under Track A rules |
 | 8.2 | both | `test: raise coverage thresholds to measured values` |
-| 8.3 | both | no commit. Close-out report with the design §20.1 smoke list. The user opens PR 3. **Wait for the merge** |
+| 8.3 | both | no commit. **Checkpoint:** close-out report with the design §20.1 smoke list. Continue when the spec owner says |
 
-### PR 4: Track B2 (branch `fix/spec17-track-b2`, from `origin/staging` after PR 3 merges)
+### PR 4 phase: Track B2 (same branch, after task 8.3)
 
 | Task | App | Commit subject |
 |---|---|---|
@@ -250,7 +242,7 @@ Copy the test code; don't write tests from the prose. Portal F-16: design §5.6.
 | 9.3 | POS | `fix(students): FB-03 refresh the list after a detail-page top-up` |
 | 9.4 | per item | one commit for each FB-04.n the user approved |
 | 9.5 | per item | one commit for each F-4+ the user approved |
-| 9.6 | both | no commit. Report with the smoke steps. The user opens PR 4 |
+| 9.6 | both | no commit. **Final checkpoint:** report with every smoke step (design §5.4, §20.1 and tasks 9.1–9.5). The user pushes each branch once and opens one PR per app to `staging` |
 
 Tasks 10.1–10.3 (standards and steering) are the spec owner's, not yours.
 

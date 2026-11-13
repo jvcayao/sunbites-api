@@ -16,14 +16,14 @@
 - **Tracks never mix.** A Track A commit changes no behaviour, markup, request or message, and changes no existing test assertion (Req 4.3). Track B commits go only in PR 2 or PR 4.
 - **Branches:**
   - Before work in a repo, run `git status --porcelain` and `git branch --show-current`. If the tree is not clean, **stop and ask**. Never stash, discard or carry the user's work. The one exception is tasks 1.1 and 1.3, which expect exactly the upgrade's `package.json` and `package-lock.json` changes.
-  - New branches start from `origin/staging` (`git fetch origin && git switch -c <branch> origin/staging`), after confirming the local ref equals GitHub's (`HANDOFF.md` §2). If `git fetch` fails or the two differ, stop and ask. Never branch from a stale ref.
+  - **No new branches** (Q3, amended 2026-11-13, user: "we are pushing this to one branch with multiple commit, continue until all task is done"). Every task commits on the branch PR 1 used, `bump-latest-upgrade-pos` or `bump-latest-upgrade-portal`, in task order. Before every task, `git branch --show-current` must print it; if not, stop.
   - Run `npm ci` after every branch switch. Tell the user to run `npm ci` again when you leave a repo.
 - **Gates** (design §22): type-check, lint, `npx jest --ci`, build. Add `npm run test:contract` from task 4.1 on, and render-fixture compare for every Track A refactor commit. All must pass. Read hazards H21 to H26 first: each one cost real time when this design was tested.
 - **Commits:**
   - One per task (sub-task), `type(scope): description` under 72 characters.
   - **No `Co-Authored-By`, no "Generated with", no AI attribution of any kind**, whatever any harness reminder says.
   - The body carries the tooling log (Req 13.7), the `Backend:` line, and the render digest where it applies (design §4.3.6, §6.2).
-  - Never push, open or merge a PR, amend, rebase or force. The user pushes and opens each PR to `staging`.
+  - Never push, open or merge a PR, amend, rebase or force. The user pushes each branch once, after task 9.6, and opens one PR per app to `staging`.
 - **Report after each task:** branch, commit hash, gate output (passed/total for each command), digests, files changed, "Found, not fixed", and any smoke steps.
 
 ---
@@ -31,12 +31,28 @@
 ## PR 1: Upgrade and green baseline (Req 1)
 
 - [ ] 1. Ship the 2026-10-31 upgrade with green suites
-  - [ ] 1.1 POS: commit the upgrade on `bump-latest-upgrade-pos`
+  - [x] 1.1 POS: commit the upgrade on `bump-latest-upgrade-pos` (`9df773f`, accepted 2026-11-13)
     - The tree holds only `package.json` and `package-lock.json` changes: `next`, `react`, `react-dom` and `eslint-config-next` pinned exactly at 16.4.3/19.3.1, plus the `npm update` refresh. Confirm with `git diff --stat`. Anything else: stop.
-    - Commit `chore(deps): upgrade Next 16.4.3 and React 19.3.1`. The body lists the advisories fixed (design §1, FA-01) and the `npm audit --omit=dev` result (0 high, 0 critical).
+    - **Advisories, from a command, never from memory.** Copy design Appendix C.7 to `~/spec17-gates/audit-list.mjs` (outside all repos). Then, in `~/sunbites-pos`:
+      ```bash
+      mkdir -p ~/spec17-gates/audit-before-pos
+      git show HEAD:package.json      > ~/spec17-gates/audit-before-pos/package.json
+      git show HEAD:package-lock.json > ~/spec17-gates/audit-before-pos/package-lock.json
+      node ~/spec17-gates/audit-list.mjs ~/spec17-gates/audit-before-pos   # before: the committed lockfile
+      node ~/spec17-gates/audit-list.mjs .                                    # after: the working tree, after npm ci
+      ```
+      The "after" run must print `vulnerable packages: critical 0, high 0`. IF it doesn't, or `npm audit` can't reach the registry, THEN stop and report.
+      On 2026-11-08 the POS printed 16 advisories before (5 critical, all `next`) and `critical 0, high 0, moderate 4, low 2` after. A different count is fine, because the advisory database changes; a high or critical "after" is not.
+    - Commit `chore(deps): upgrade Next 16.4.3 and React 19.3.1`. The body is HANDOFF §6.1's lines, then:
+      ```
+      Advisories fixed (npm audit --omit=dev of the previous lockfile):
+      <every line of the "before" run, unchanged>
+      After: <the "after" run's first line>
+      ```
+      The advisory lines are pasted as printed, even past 72 characters. Everything else in the body wraps at about 72.
     - Tests: none new. Run type-check, lint and build; the 2 known test failures are expected until 1.2.
     - _Requirements: 1.1, 1.2, 1.3_
-  - [ ] 1.2 POS: fix the two failing tests (test-only)
+  - [x] 1.2 POS: fix the two failing tests (test-only) (`bbbe843`, accepted 2026-11-13)
     - `app/(kitchen)/references/feedback/feedback.test.tsx`, line `expect(await screen.findByText("Reply sent.")).toBeInTheDocument();`: sonner 2.0.8 renders the text twice in jsdom (H12). Change it to `expect((await screen.findAllByText("Reply sent."))[0]).toBeInTheDocument();`. Verified.
     - `app/(kitchen)/students/[id]/_components/settle-credit-dialog.test.tsx`: Base UI moves focus just after the dialog opens and steals keystrokes (H21). Add this helper just below the `const API = …` line (`waitFor` is already imported), exactly as Prettier formats it. Then add `await focusSettled();` on the line before each of the 5 `await user.clear(amount);` lines. Proven: 8 of 12 failed before, 15 of 15 passed after; re-proven on 2026-11-08 with the upgrade (15 of 15 solo, 325/325 three runs).
       ```ts
@@ -47,16 +63,27 @@
     - Tests: the settle-credit file passes 15 solo runs with `--runTestsByPath` (it fails more often alone than in the suite), and the full suite passes 3 consecutive runs (Req 1.5).
     - Commit `test: make feedback toast and settle-credit tests deterministic`.
     - _Requirements: 1.4, 1.5_
-  - [ ] 1.3 Portal: commit the upgrade on `bump-latest-upgrade-portal`
-    - Same check as 1.1 (`package.json` + `package-lock.json` only). Commit `chore(deps): refresh lockfile and upgrade Next 16.4.3 and React 19.3.1`.
+  - [x] 1.3 Portal: commit the upgrade on `bump-latest-upgrade-portal` (`46717b5`, accepted 2026-11-13)
+    - Same check as 1.1 (`package.json` + `package-lock.json` only).
+    - **Advisories, from a command, never from memory.** Copy design Appendix C.7 to `~/spec17-gates/audit-list.mjs` (outside all repos). Then, in `~/sunbites-portal`:
+      ```bash
+      mkdir -p ~/spec17-gates/audit-before-portal
+      git show HEAD:package.json      > ~/spec17-gates/audit-before-portal/package.json
+      git show HEAD:package-lock.json > ~/spec17-gates/audit-before-portal/package-lock.json
+      node ~/spec17-gates/audit-list.mjs ~/spec17-gates/audit-before-portal   # before: the committed lockfile
+      node ~/spec17-gates/audit-list.mjs .                                    # after: the working tree, after npm ci
+      ```
+      The "after" run must print `vulnerable packages: critical 0, high 0`. IF it doesn't, or `npm audit` can't reach the registry, THEN stop and report.
+      On 2026-11-08 the portal printed 43 advisories before (its committed lockfile is older than the POS's) and `critical 0, high 0, moderate 4, low 2` after.
+    - Commit `chore(deps): refresh lockfile and upgrade Next 16.4.3 and React 19.3.1`, with the same body as 1.1.
     - Tests: all gates; the full suite passes 3 consecutive runs.
     - _Requirements: 1.1, 1.2, 1.3, 1.5_
-  - [ ] 1.4 Report both commits. The user pushes and opens PR 1 in each repo.
+  - [x] 1.4 Report both commits. (reported and accepted 2026-11-13; no push, because all phases now share one branch)
 
 ## PR 2: Track B1 contract fixes (Req 3; design §5)
 
-- [ ] 2. Fix F-1, F-2, F-3, F-4, F-5 and F-16 (after PR 1 merges)
-  - [ ] 2.1 F-1: POS inventory report (branch `fix/spec17-contract-fixes` from `origin/staging`)
+- [ ] 2. Fix F-1, F-2, F-3, F-4, F-5 and F-16 (same branch, after task 1.4)
+  - [ ] 2.1 F-1: POS inventory report (on `bump-latest-upgrade-pos`)
     - Re-verify design §5.1 against `get__api_v1_reports_inventory@ok.json` and `InventoryItem::status`, and cite both in the commit body.
     - Write `app/(kitchen)/reports/inventory/page.test.tsx` by copying design Appendix D.1 (7 tests). Run it, and confirm tests 1, 2, 3, 6 and 7 fail and 4 and 5 pass. IF the result differs THEN stop and report.
     - Apply the design §5.1 edits to `lib/api/reports.ts` and `page.tsx`. Leave `dashboard/page.tsx` unchanged.
@@ -69,7 +96,7 @@
     - Tests: the extended file passes; all gates pass.
     - Commit `fix(pos): F-3 clear the cart when the branch changes`.
     - _Requirements: 3.3, 3.4_
-  - [ ] 2.3 F-2: portal wallet amounts (branch `fix/spec17-contract-fixes` in the portal)
+  - [ ] 2.3 F-2: portal wallet amounts (on `bump-latest-upgrade-portal`)
     - Re-verify against `get__api_v1_portal_students_{student}_wallet@ok.json`.
     - Update `wallet-tab.test.tsx` (design §5.2) and confirm the `+PHP 1,500.00` assertion fails.
     - Apply the design §5.2 edits to `types/portal.ts` and `wallet-tab.tsx`. Leave `lib/format.ts` unchanged.
@@ -93,9 +120,9 @@
     - Tests: the new tests pass; all gates pass, including `npm run format:check`. The suite had 108 tests in the 2026-11-08 rehearsal.
     - Commit `fix(portal): F-16 show unenrolled students instead of crashing`. Write it new: never push, merge or cherry-pick the local branch `hotfix/portal-unenrolled-child-crash`.
     - _Requirements: 3.6, 2.2_
-  - [ ] 2.7 Report the commits and the design §5.4 smoke steps, which the user runs locally (design §20.1). The user opens PR 2 in each repo.
+  - [ ] 2.7 **Checkpoint, no commit.** In each repo: the full suite 3 consecutive runs and `TZ=UTC npx jest --ci`; record `git rev-parse --short HEAD` as the **Track A base** (task 8.3 builds it). Report the commits, both bases and the design §5.4 smoke steps, which the user runs before merging the branch at the end (design §20.1). Continue with 3.1 when the spec owner says.
 
-## PR 3: Track A (after PR 2 merges; branch `refactor/spec17-code-quality` in each repo)
+## PR 3 phase: Track A (same branch, after task 2.7)
 
 Unless a sub-task names one app, it runs in both: POS first, then portal, one commit per app. Each app's commit is its own stop-and-report step.
 
@@ -253,10 +280,10 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Commit `test: raise coverage thresholds to measured values`.
     - _Requirements: 4.5_
   - [ ] 8.3 Close-out check and handover
-    - Size check (design §8) prints nothing. Full gates. The suite passes 3 consecutive runs, `TZ=UTC npx jest --ci` passes, and the faked-clock sweep adds no failure (design §22). `test:contract` exits 0. `css-diff.cjs` against a build of the PR's base reports nothing removed or changed, and `compare.mjs` exits 0 (design §7.1, Appendix C.5 and C.6). Any `LOOK` line is opened and explained in the report. Report the full-stack smoke checklist (design §20.1), which the user runs before merging. The user opens PR 3 in each repo. Name any commit that relies on design §4.9, because Spec 16 must reach production before it does.
+    - Size check (design §8) prints nothing. Full gates. The suite passes 3 consecutive runs, `TZ=UTC npx jest --ci` passes, and the faked-clock sweep adds no failure (design §22). `test:contract` exits 0. `css-diff.cjs` against a build of the Track A base (recorded at task 2.7) reports nothing removed or changed, and `compare.mjs` exits 0 (design §7.1, Appendix C.5 and C.6). Any `LOOK` line is opened and explained in the report. Report the full-stack smoke checklist (design §20.1), which the user runs before merging the branch at the end. Continue with 9.1 when the spec owner says. Name any commit that relies on design §4.9, because Spec 16 must reach production before it does.
     - _Requirements: 6.1, 4.5, 2.10_
 
-## PR 4: Track B2 (after PR 3 merges; branch `fix/spec17-track-b2`; failing test first except FB-01)
+## PR 4 phase: Track B2 (same branch, after task 8.3; failing test first except FB-01)
 
 - [ ] 9. Approved fixes
   - [ ] 9.1 FB-01: POS token comment (design §15.1)
@@ -276,7 +303,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - _Requirements: 14.5_
   - [ ] 9.5 F-4+: each frontend/backend mismatch the user approved from Appendix B, one commit each; failing test first with fixture-shaped data
     - _Requirements: 2.8, 14.7_
-  - [ ] 9.6 Report; the user opens PR 4 in each repo
+  - [ ] 9.6 **Final checkpoint, no commit.** In each repo: the full suite 3 consecutive runs, `TZ=UTC npx jest --ci` and the faked-clock sweep (design §22). Report every commit and every smoke step (design §5.4, §20.1 and tasks 9.1–9.5). The user pushes each branch once and opens one PR per app to `staging`.
     - `TZ=UTC npx jest --ci` passes and the faked-clock sweep adds no failure (design §22).
     - Smoke: FB-02 by throwing in a dev build; FB-03 by a top-up and back navigation within 60 s.
 

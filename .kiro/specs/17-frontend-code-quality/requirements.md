@@ -65,7 +65,7 @@ The former Spec 17's design (verified 2026-10-17, commit `6a333e8`) is carried i
 |---|---|---|
 | Q1 | React Compiler | **On** (config in design D-6), with the new devDependency `babel-plugin-react-compiler` approved. The lint rules it relies on already pass. It is enabled in its own commit per app, last in Track A, so it can be reverted alone (Req 10). |
 | Q2 | Size limit for source files after the split | **400 lines** for any non-test file outside `components/ui/`. `page.tsx` stays a thin shell (Req 5, 6). |
-| Q3 *(amended)* | Delivery shape | Four PRs per app, in this order:<ol><li>**Upgrade** (Req 1), from the existing `bump-latest-upgrade-*` branches.</li><li>**Track B1, contract fixes**: F-1 to F-3 (Req 3), plus any F-item from Req 2 that doesn't depend on Track A.</li><li>**Track A**: one commit per task.</li><li>**Track B2**: FB-01 to FB-04 (Req 14), plus any F-item found during Track A.</li></ol>The user pushes and merges. *(Amended: the 2026-10-31 approval had one Track B PR per app. Splitting it lets the contract fixes ship early, before Track A splits the files they touch.)* |
+| Q3 *(amended twice)* | Delivery shape | **Amended 2026-11-13 (user: "we are pushing this to one branch with multiple commit, continue until all task is done"):** one branch per app, the existing `bump-latest-upgrade-pos` / `bump-latest-upgrade-portal`, with one commit per task in the order below. There is no PR or merge between the phases, and the user pushes each branch once, after task 9.6. The phases keep their names, PR 1 to PR 4. *Before that:* four PRs per app, in this order:<ol><li>**Upgrade** (Req 1), from the existing `bump-latest-upgrade-*` branches.</li><li>**Track B1, contract fixes**: F-1 to F-3 (Req 3), plus any F-item from Req 2 that doesn't depend on Track A.</li><li>**Track A**: one commit per task.</li><li>**Track B2**: FB-01 to FB-04 (Req 14), plus any F-item found during Track A.</li></ol>The user pushes and merges. *(Amended: the 2026-10-31 approval had one Track B PR per app. Splitting it lets the contract fixes ship early, before Track A splits the files they touch.)* |
 | Q4 | `undici` 5 advisories (Jest polyfill only; dev-only, never shipped) | **Fixed in this spec** by upgrading to 6.29.1. Verified on Node 26 and Node 20 (Req 11.4, design §13). |
 | Q5 | Process | Same as Spec 16: a spec-owner session reviews an implementer session one task at a time, with a `HANDOFF.md`. |
 | Q6 | How to prove the markup is unchanged | Local, gitignored **render fixtures**: the HTML of each recorded state, captured before the change and compared after. This mirrors Spec 16's local contract fixtures, and it respects `testing.md`'s ban on committed snapshot tests (Req 4.4). |
@@ -82,7 +82,7 @@ The former Spec 17's design (verified 2026-10-17, commit `6a333e8`) is carried i
 
 #### Acceptance Criteria
 
-1. The 2026-10-31 upgrade (lockfile refresh; `next` 16.4.3, `react`/`react-dom` 19.3.1 and `eslint-config-next` 16.4.3, pinned exactly) SHALL be committed in each app before any other commit of this spec and shipped as its own PR (Q3).
+1. The 2026-10-31 upgrade (lockfile refresh; `next` 16.4.3, `react`/`react-dom` 19.3.1 and `eslint-config-next` 16.4.3, pinned exactly) SHALL be committed in each app before any other commit of this spec (Q3; since 2026-11-13 all phases share one branch).
 2. WHEN the upgrade is committed THEN `npm audit --omit=dev` SHALL report no high or critical advisory in either app.
 3. Both apps SHALL pass `npm run type-check`, `npm run lint` (0 errors), `npm test` and `npm run build`.
 4. Before any Track A or Track B task, the two failing POS tests SHALL pass:
@@ -165,7 +165,7 @@ The former Spec 17's design (verified 2026-10-17, commit `6a333e8`) is carried i
    1. WHEN the active branch changes from one branch to another THEN the cart SHALL be cleared: items, student, walk-in flag, payment method and notes, as `clearCart()` does.
    2. WHEN the user logs out (branch becomes null) THEN the cart SHALL be cleared.
    3. WHEN a branch is selected for the first time (null to a branch), or the page is hard-refreshed, THEN the cart SHALL NOT be touched. That is the same guard `BranchCacheSync` already uses.
-4. Each fix SHALL be one commit in its app's Track B1 PR (Q3). It SHALL start with tests that fail on the current code, and those tests SHALL use the real API shape (string amounts, `items`, uppercase statuses).
+4. Each fix SHALL be one commit on its app's branch, in the Track B1 phase (Q3). It SHALL start with tests that fail on the current code, and those tests SHALL use the real API shape (string amounts, `items`, uppercase statuses).
 5. Before implementation, each fix SHALL be re-verified against the current fixtures, because the former Spec 17 design was verified on 2026-10-17 and Spec 16 has changed responses since.
 6. **Approved by the user on 2026-11-08 (design §5.5, §5.6, Appendix B.0).** F-4, F-5 and F-16 SHALL ship in Track B1 under 3.4. F-16 has no separate hotfix (user: "we are going to fix this on one PR"):
    1. **F-4:** the Sales report Customer filter SHALL filter the rows and the export, using the backend's `is_walk_in`.
@@ -362,8 +362,8 @@ The former Spec 17's design (verified 2026-10-17, commit `6a333e8`) is carried i
 - **Delivery:**
   - Four PRs per app, in the Q3 order.
   - Commits use `type(scope): description`, with **no AI attribution lines**.
-  - The user pushes, opens and merges every PR, to `staging` first. `staging` is a branch only: the API's staging environment was removed on 2026-11-07.
-  - Before a PR merges, the user runs the local full-stack smoke (design §20.1).
+  - The user pushes each branch once, after task 9.6 (Q3, amended 2026-11-13), and opens and merges one PR per app, to `staging` first. `staging` is a branch only: the API's staging environment was removed on 2026-11-07.
+  - Before that PR merges, the user runs the local full-stack smoke (design §20.1).
   - Track A and Track B are never in the same PR.
 
 ## Out of Scope
