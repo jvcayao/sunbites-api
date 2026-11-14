@@ -190,7 +190,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - calls `expectRenderFixture` at each settled state;
     - records fixtures (`TZ=Asia/Manila RENDER_FIXTURES=record`).
   - Tests must pass on **unchanged** code. Commit `test(<area>): characterize <area> before refactor`, with the render digest.
-  - [ ] 5.1 POS students: list (`students/page.tsx`, including batch QR print and deleted students) and detail (`students/[id]/page.tsx`, every dialog and tab, the camera modal mocked at `getUserMedia`)
+  - [x] 5.1 POS students: list (`students/page.tsx`, including batch QR print and deleted students) and detail (`students/[id]/page.tsx`, every dialog and tab, the camera modal mocked at `getUserMedia`) (POS `98884d2` accepted 2026-11-15; found F-18, F-19)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
   - [ ] 5.2 POS enrollment and pre-registrations (`enrollment`, `pre-registrations`, `pre-registrations/[id]`)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
