@@ -1490,27 +1490,24 @@ B.2's matching request-shape row for `GET reports/inventory` (the old `log_type`
 | Route | Field | Backend | FE type |
 |---|---|---|---|
 | `GET branch-monthly-amounts` | `[].amount` | `string:decimal2` or number | `number`; read with `Number()` |
-| `POST`, `PUT branch-monthly-amounts…` | `amount`; `label`, `is_configured` | decimal string; absent | `number`; declared |
+| `POST`, `PUT branch-monthly-amounts…` | `amount` | decimal string | `number` |
 | `GET enrollment` | `school_month_defaults` | map | list; **no reader** |
-| `GET students/{student}` | `monthly_payments[].voided_at`, `void_reason` | absent | declared; the screen reads them from `GET …/payments`, which sends them |
 | `GET students/{student}` | `contacts[].email` | can be null | `string` |
 | `GET students/{student}`, `GET reports/activity` | `properties` | `[]` when empty | `Record<string, unknown>` |
 | `GET students/{student}/orders` | `links` | absent | declared; **no reader** |
 | `PATCH …/payments/{payment}`, `…/void`, `POST …/payments`, `…/range` | response body | partial objects | `MonthlyPayment`; callers refetch |
 | `GET pos/transactions` | `summary.total_revenue` | number | `string`; read with `parseFloat` |
 | `GET reports/inventory` | `discrepancy[].net_change` | number | `string` |
-| `GET auth/user`, `POST auth/login` | `full_name` | absent | declared; no reader on `AuthUser` |
-| `PUT branches/{branch}` | `staff_count`, `student_count`, `orders_today`, `deleted_at` | absent | declared; list is refetched |
 | `POST`, `PUT students/{student}/contacts…` | `portal_status` | absent | declared; list is refetched |
-| `GET references/feedback` | `data[].student_id`, `branch_id` | absent | declared |
-| `GET references/inventory`, `GET pos/inventory`, adjust, create, update | `inventory_status` | absent | declared |
-| `GET references/parents/{parent}` | `students_count` | absent | declared; only the list row reads it, and the list sends it |
 | `PATCH pre-registrations/{preRegistration}` | `duplicate_warning`, `existing_student_name` | absent | declared; the warning comes from the GET |
 | `POST users` | `daily_rate` | absent for a non-admin actor | `string \| null` |
 | `POST references/inventory`, `POST pos/menu-items`, `POST users` | `is_archived`; `is_available`, `sort_order`; `is_active` | null on create | non-null; lists are refetched |
-| `POST`, `GET`, `PATCH portal/auth/login`, `portal/profile` | `created_at` | absent | declared |
 | `GET portal/dashboard` | `students[]`: `first_name`, `last_name`, `section`, `birthday`, `notes`, `qr_code`, `photo_url`, `allergies`, `subscription_monthly_status` | absent | declared |
 | `POST portal/feedback` | `admin_reply`, `replied_at` | absent in the 201 | declared; list is refetched |
+
+**Already shipped as part of task 4.2's B.6 work (removed from the table above; no 4.4 action needed):** `monthly_payments[].voided_at`/`void_reason` off the embedded `Student` (`types/student.ts`, `app/(kitchen)/students/page.tsx`'s `MonthBadgesProps`); `AuthUser.full_name` (`types/auth.ts`); `AdminBranch.staff_count`/`student_count`/`orders_today`/`deleted_at` off the `PUT branches/{branch}` return type (`lib/api/branches.ts`); `Feedback.student_id`/`branch_id` (`types/feedback.ts`); `InventoryItem.inventory_status` (`types/inventory.ts`); `ParentDetail.students_count` (`types/parent.ts`); portal `AuthParent.created_at` (`types/auth.ts`); and `label`/`is_configured` off the `POST`/`PUT branch-monthly-amounts…` return type (`lib/api/students.ts`) — only that route's `amount` field is still open above.
+
+**Marked A (Track A, task 4.4) — every row in the table above.** Each is exactly §4.5's first case: the FE type is wrong, and the code already converts the value or never reads the field. Correct the type and let `tsc` find the readers; if a flagged reader would behave differently once the type changes, stop and report it rather than guessing at a fix.
 
 **Resolved by Spec 16 once it's merged (§4.9):** B-07 `order.cashier.name`, B-12/B-13 sales rows, B-16 archived inventory, B-21 `credit_balance`, B-22 `birthday`. The fixtures already show the fixed shape, so the audit no longer flags them.
 
