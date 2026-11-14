@@ -168,7 +168,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Tests: the suite passes with unchanged assertions; `test:contract` exits 0.
     - Commit `test: shape MSW data like the backend fixtures`. The body lists every finding and how it was resolved.
     - _Requirements: 2.2, 2.4, 2.5, 2.8_
-  - [ ] 4.3 Compliance audit (read-only; produces the report)
+  - [x] 4.3 Compliance audit (read-only; produces the report) (accepted 2026-11-14, Appendix B corrections in `c4a330d`)
     - Most of design Appendix B was filled in by the 2026-11-07 audit. This task checks it against today's backend and adds what the audit couldn't see:
       - B.1 to B.4: confirm against the current backend, by reading the code and calling GET endpoints directly (design §4.10.3). Report any row that's wrong, with `file:line`. Don't re-derive them from scratch;
       - B.2: trace the one opaque call, `preRegistrationApi.update` (`pre-registrations/[id]/page.tsx:298`), against `UpdatePreRegistrationRequest`;
