@@ -415,7 +415,7 @@ export function can(user: Pick<AuthUser, "roles"> | null | undefined, capability
 | Backend body | FE handling today | Gap |
 |---|---|---|
 | 422 `{ message, errors }` | `apiClient` throws the body as `ApiError`, and forms read `errors` | — |
-| 422 `{ errors }` with **no `message`** (enrollment subscription range, payment `addRange`, public pre-registration, portal change-password) | `ApiError.message` is typed `string` (POS `types/auth.ts:17`, portal `:13`). Callers do `err.message ?? "…"` | Type says required; backend can omit it. Task 4.3 checks each caller: type → `message?: string` (A) where every reader already falls back, otherwise an F-item |
+| 422 `{ errors }` with **no `message`** (enrollment subscription range, payment `addRange`, public pre-registration, portal change-password) | `ApiError.message` is typed `string` (POS `types/auth.ts:17`, portal `:13`). Callers do `err.message ?? "…"` | Type says required; backend can omit it. **Checked in task 4.3 (2026-11-14): all 4 callers are safe to widen, no F-item.** Each caller either never reads `.message` on that error path, or already has a `?? "…"` fallback. Task 4.4: type → `message?: string` (A) |
 | 401 `{"message":"Unauthenticated."}` | client logs out, throws "Session expired. Please log in again." | — |
 | 403 `{"message":"Forbidden."}` / role middleware `"User does not have the right roles."` | shown via `err.message` toasts | — |
 | 404 `{"message":"Not found."}` | shown via toasts / screen error states | — |
@@ -1474,14 +1474,16 @@ Each one changes what someone sees, so none is done until the user approves it. 
 
 ### B.1 Response shapes (147 typed calls compared; 78 mismatches)
 
-**Visible today:**
+**Was visible; all shipped in PR 2 (confirmed against the current backend on 2026-11-14, task 4.3):**
 
-| Route | Field | Backend | FE type | Resolution |
+| Route | Field | Backend | FE type | Shipped by |
 |---|---|---|---|---|
-| `GET reports/inventory` | `items`, `items[].status` | `items` list; `OK`/`LOW`/`OUT`/`OVER` | `data`, lowercase union | F-1 |
-| `GET portal/students/{student}/wallet` | `data[].amount` | `string:decimal2` | `number` | F-2 |
-| `GET reports/sales` | `data[].total`, `discount_amount`, `items[].price` | `string:decimal2` | `number` | F-5 (approved) |
-| `GET reports/billing` | `data[].amount` | `string:decimal2` | `number` | F-5 (approved) |
+| `GET reports/inventory` | `items`, `items[].status` | `items` list; `OK`/`LOW`/`OUT`/`OVER` | `data`, lowercase union | F-1 — `InventoryReportController.php:52-67` sends `items` + uppercase status; `lib/api/reports.ts` already types it to match |
+| `GET portal/students/{student}/wallet` | `data[].amount` | `string:decimal2` | `number` | F-2 — `WalletController.php:37` sends `amountFloat` as a string; portal `types/portal.ts:87` and `wallet-tab.tsx:37` already handle it as a string |
+| `GET reports/sales` | `data[].total`, `discount_amount`, `items[].price` | `string:decimal2` | `number` | F-5 — POS `lib/api/reports.ts`'s `SalesOrder` already types these as strings, matching the backend's `decimal:2` casts |
+| `GET reports/billing` | `data[].amount` | `string:decimal2` | `number` | F-5 — same as above, `BillingPayment` |
+
+B.2's matching request-shape row for `GET reports/inventory` (the old `log_type`/`history_page` params) is also shipped: the page now sends `type` and `page` (`app/(kitchen)/reports/inventory/page.tsx:228-230`), matching the backend exactly. B.2's table below is updated to match.
 
 **No visible effect: correct the type in task 4.4 (Track A).** Change the type and let `tsc` find the readers. If it flags a reader that would then behave differently, stop and report it.
 
@@ -1514,7 +1516,8 @@ Each one changes what someone sees, so none is done until the user approves it. 
 
 **Enum values** the types don't fully list (fixtures record `string`, so read from the backend):
 - `portal/dashboard` and `portal/students` `enrollment_status` can be `unenrolled`. **This crashes the screen: F-16.** `contract-gaps.md` wrongly says no effect.
-- `reminders/parents` `payment_history[].status` can be `voided`, and `portal/dashboard` `recent_orders[].payment_method` can be any `PaymentMethod`. Their readers have a fallback, so task 4.4 widens the unions if `tsc` stays clean.
+- `reminders/parents` `payment_history[].status` can be `voided`; its reader (`PaymentStatusBadge`, `reminders/[parentId]/page.tsx:22-38`) falls back to "Unpaid", so task 4.4 widens the union if `tsc` stays clean.
+- `portal/dashboard` `recent_orders[].payment_method` can be any `PaymentMethod`, but `RecentOrder` (`types/portal.ts:44,54`) has no reader anywhere in the portal (confirmed by grep on both the type and field name, 2026-11-14) — not a fallback case, just a dead/unused field. Widen it in 4.4 the same way; no behaviour depends on it either way.
 
 A scan of every unguarded `map[value]` lookup found 10 on 2026-11-07, and every other map's keys cover its backend enum.
 
@@ -1524,7 +1527,7 @@ A scan of every unguarded `map[value]` lookup found 10 on 2026-11-07, and every 
 
 | Route | FE sends | Backend reads | Verdict |
 |---|---|---|---|
-| `GET reports/inventory` | `log_type`, `history_page` | `type`, `page` | **F-1** |
+| `GET reports/inventory` | `type`, `page` | `type`, `page` | Shipped (F-1); confirmed 2026-11-14 |
 | `GET reports/inventory` | `include_logs`, `include_discrepancy` | nothing | Harmless; F-1 leaves them alone |
 | `GET reports/sales`, `…/export` | `customer_type` | `is_walk_in` | **F-4** (approved) |
 | `GET announcements` | `per_page` | fixed 15 | **F-6** (proposed) |
@@ -1535,7 +1538,7 @@ A scan of every unguarded `map[value]` lookup found 10 on 2026-11-07, and every 
 | `PUT system-configurations/{key}` | `value` | rules built in a `match` | False positive |
 | `GET students/{student}/ledger` | `page` | paginator helper | False positive |
 
-**Traced by hand in task 4.3:** `PATCH pre-registrations/{preRegistration}`. Its payload is built field by field at `pre-registrations/[id]/page.tsx:298`; compare those field names with `UpdatePreRegistrationRequest`.
+**Traced by hand in task 4.3 (2026-11-14; line numbers drifted since the original `:298` citation):** `PATCH pre-registrations/{preRegistration}`. `buildEditableFields` (`pre-registrations/[id]/page.tsx:187-200`) and `handleSave` (same file, `:296-301`) build the payload from 11 fields: `first_name`, `last_name`, `grade_level`, `section`, `birthday`, `allergies`, `notes`, `subscription_start_month`, `subscription_start_year`, `subscription_end_month`, `subscription_end_year`. `UpdatePreRegistrationRequest::rules()` accepts all 11, exactly. No mismatch. The request also accepts `student_number`, `enrollment_type`, `signatory_name` and `contacts.*`, which this screen doesn't expose for editing — not a bug, just an unexposed field; no action needed unless the user wants this screen to edit them too.
 
 ### B.3 Role gates
 
