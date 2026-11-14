@@ -176,7 +176,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Report to the spec owner, who updates Appendix B and asks the user about any new F-item.
     - No commit in the app repos. No code changes.
     - _Requirements: 2.1, 2.2, 2.3, 2.6, 2.7, 2.8, 2.11_
-  - [ ] 4.4 Runtime-neutral type corrections (only the Appendix B rows the spec owner marks "A")
+  - [x] 4.4 Runtime-neutral type corrections (only the Appendix B rows the spec owner marks "A") (POS `2cd6fed`, portal `6100ef9`, accepted 2026-11-14)
     - Correct `types/*.ts` and `lib/api/*.ts` per design §4.5. A forced explicit conversion must give identical output (cite the code path). Includes `ApiError` (`message?`, portal `error` literals) where Appendix B marks it A.
     - Tests: the suite passes with unchanged assertions; `test:contract` exits 0; render fixtures are unchanged (compare mode, for any screen already characterized).
     - Commit `refactor(types): match API response types to the backend`. The body lists each row and the fixture cited.
