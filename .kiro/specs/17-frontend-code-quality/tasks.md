@@ -126,7 +126,7 @@
 
 Unless a sub-task names one app, it runs in both: POS first, then portal, one commit per app. Each app's commit is its own stop-and-report step.
 
-- [ ] 3. Foundations
+- [x] 3. Foundations
   - [x] 3.1 Upgrade `undici` in the Jest polyfill (design §13.4, D-5) (POS `fd9340e`, portal `2d935d0`, accepted 2026-11-14)
     - devDependency `undici` `^5.29.0` → `^6.29.1`. `jest.polyfills.ts` stays unchanged. Verified on Node 26 and Node 20.
     - IF MSW or any test fails on undici 6 THEN stop and report.
@@ -138,7 +138,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Tests: type-check, lint and build pass; the suite passes unchanged.
     - Commit `chore: modernise tsconfig, add build to PR CI`.
     - _Requirements: 11.1, 11.2, 11.3_
-  - [ ] 3.3 Coverage and render-fixture tooling (design §6.2, §6.3) (POS `79de502` accepted 2026-11-14)
+  - [x] 3.3 Coverage and render-fixture tooling (design §6.2, §6.3) (POS `79de502`, portal `6eadb1f`, accepted 2026-11-14)
     - **Copy design Appendix C.8: it has every file and the exact `jest.config.ts` diff, verified on 2026-11-14.** `collectCoverageFrom` per design §6.3. Run `npm run test:coverage`, and re-baseline the thresholds once to the new measurement, rounded down: POS `72, 43, 56, 56`, portal `80, 45, 48, 48` (branches, functions, lines, statements). Record the old and new numbers in the commit body.
     - Add `/.render-fixtures/` to `.gitignore` first (H27). Copy design Appendix C.3 to `__tests__/render-fixture.ts`, then run Prettier on it. Add `__tests__/clock.ts` and the `fakeTimers` switch in `jest.config.ts` (design §6.2), both as in Appendix C.8.
     - Tests: copy `__tests__/render-fixture.test.ts` from Appendix C.8. It unit-tests `normaliseRenderedHtml`: ids and every referencing attribute; `data-starting-style`, `data-ending-style`, `data-rootownerid`; `transition: none` and an emptied `style`; `blob:`; and that classes and other attributes stay untouched. Also: no-op when `RENDER_FIXTURES` is unset, and the missing-fixture message in compare mode.
@@ -146,7 +146,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - _Requirements: 4.4, 4.5_
 
 - [ ] 4. Backend compliance (design §4)
-  - [ ] 4.1 Contract check tooling (design §4.3)
+  - [x] 4.1 Contract check tooling (design §4.3) (POS `7730d62`, portal `6725812`, accepted 2026-11-14)
     - **Copy design Appendix C.9: it has every file, line placement and the 16-test file, verified on 2026-11-14.** Copy design Appendix C.1 to `__tests__/contract/capture.ts` (imported from `jest.setup.ts`) and Appendix C.2 to `scripts/contract-check.mjs`, then Prettier on both. Sail must be up in `~/sunbites-api`: the check reads the routes from Laravel. Add the capture `globalSetup`, `__tests__/contract/exceptions.json` (empty `[]`), the `test:contract` script, and `.contract-capture/` in `.gitignore`.
     - Tests:
       - `__tests__/contract/contract-check.test.ts`, one test per K-rule against small inline fixtures, including that K4, K7 and K8 don't fail the check;
@@ -158,8 +158,9 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Commit `test: add local contract check against backend fixtures`. The body carries the `Backend:` line (§4.3.6) and the first run's summary line.
     - _Requirements: 2.4, 2.5_
   - [ ] 4.2 Typed mocks and first contract run (design §4.3.4, §4.4)
-    - Add `satisfies <FEType>` to every JSON body in `__tests__/mocks/handlers.ts` and every per-test `server.use`, choosing each type by the six rules in design §4.4 ("Which type, for each body"). Make the B.6 "and the type" edits in this commit, as §4.4 says. Run `npm run test:contract`.
-    - Design Appendix B.6 lists every expected failure and its resolution (POS 31, portal 11 after F-2). Work through that table. A failure that isn't in it: stop and report.
+    - **First, in both apps:** apply Appendix C.9.1's exact diff to `scripts/contract-check.mjs` (two bugs: candidate ranking ignored the note/failure distinction; a `null` mock against a `{__map__}` fixture fell through to a false K-type), then Prettier. Add the two new tests it gives to `__tests__/contract/contract-check.test.ts` (18 tests total, up from 16). Run the suite and `npm run test:contract` once more before touching any mock: POS should now report 30 failing (was 31 — the ranking fix alone resolves `pos_students_lookup@ok-search`, no mock change needed for that row), portal unchanged at 11. If POS isn't 30, or portal moved, stop.
+    - Add `satisfies <FEType>` to every JSON body in `__tests__/mocks/handlers.ts` and every per-test `server.use`, choosing each type by the six rules in design §4.4 ("Which type, for each body"). Make the B.6 "and the type" edits in this commit, as §4.4 says. Apply Appendix C.10's exact diff for the `pos_checkout` row. Run `npm run test:contract`.
+    - Design Appendix B.6 lists every expected failure and its resolution (POS 31, portal 11 after F-2; the `pos_students_lookup@ok-search` row is now resolved by the script fix above, not a mock change). Work through that table. A failure that isn't in it: stop and report.
     - For each finding:
       - fix the mock data, only if no existing assertion changes;
       - or add the exception B.6 names, with its `backendRef`;

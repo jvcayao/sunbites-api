@@ -1619,8 +1619,8 @@ Measured on 2026-11-07 with the contract check (Appendix C.2). "Mock" means chan
 | POS | K3 | `references_inventory@ok`, `post…@ok` | `inventory_status` | Mock, and the type (B.1) |
 | POS | K3 | `references_parents_{parent}@ok` | `students_count`, `email_verified_at` | Mock, and the type (B.1) |
 | POS | K3 | `students_{student}@ok` | `monthly_payments[].voided_at`, `void_reason` | Mock, and the type (B.1) |
-| POS | K3 | `pos_checkout@ok-wallet` | `id`, `receipt_number` | Mock must become `{ message, order }`. **It's wrong today:** the API sends `{message, order}` and the test never reads it. The real shape opens the receipt modal, so check the test still passes; if not, stop and report it |
-| POS | K3 | `pos_students_lookup@ok-search` | `student` | Mock: lookup by QR is `@ok` (`student`), search is `@ok-search` (`students`). Check that each mock matches its `type` |
+| POS | K3 | `pos_checkout@ok-wallet` | `id`, `receipt_number` | Mock becomes `{ order: <Order> }`, typed `satisfies { order: Order }`: the exact diff is in Appendix C.10. **Don't add `message`.** The API sends it too, but `orderApi.checkout` is typed `apiClient.post<{ order: Order }>`, so `satisfies` rejects the extra key, and a mock that is a subset of the fixture passes the check. The order's `created_at` must be `"2026-08-15 12:00:00"`: `OrderResource` sends `toDateTimeString()`, so both checkout fixtures record `string:datetime`, not ISO. Checked on 2026-11-14: the 4 cart-panel tests pass, and both checkout findings clear (31 → 29) |
+| POS | K3 | `pos_students_lookup@ok-search` | `student` | Not a mock bug: `post__api_v1_pos_students_lookup` has two `@ok` variants (QR vs search), and the script's candidate ranking picked the wrong one. Fixed in the script itself (Appendix C.9.1), not in `student-search-input.test.tsx`. Checked on 2026-11-14: fixing the ranking alone drops this one finding (31 → 30), with no mock or assertion change |
 | POS | K3 | `branch_monthly_amounts@ok`, `branches@ok` | `label`, `is_configured`; `staff_count`, `student_count`, `orders_today`, `deleted_at` | Mock, and the type (B.1) |
 | POS | K5 | `branch_monthly_amounts@ok` | `amount` | Mock: decimal string |
 | POS | K6 | `announcements@ok`, `references_inventory_{item}_logs@ok`, `staff_notifications@ok` | `created_at`, `data.submitted_at` | Mock: `2026-08-15T04:00:00.000000Z` format |
@@ -1629,6 +1629,8 @@ Measured on 2026-11-07 with the contract check (Appendix C.2). "Mock" means chan
 | Portal | K3 | `portal_auth_login@ok` | `parent.created_at` | Mock, and the type (B.1) |
 | Portal | K5 | `portal_students_{student}_wallet@ok` | `data[].amount` | Already gone: F-2 fixed the mock in PR 2 |
 | Portal | K6 | `portal_notifications@ok`, `…_activity@ok`, `…_wallet@ok` | `created_at`, `data.sent_at` | Mock: same format as POS |
+
+**Same format on receipts.** The checkout's `order.created_at` is also `Y-m-d H:i:s`, in the backend's time zone, which is `Asia/Manila`. `receipt-modal.tsx` shows it with `new Date(order.created_at)`. That's right in a browser set to Manila time, but older Safari may show Invalid Date. It's today's behaviour, kept by Track A; the Safari pass of the full-stack smoke (§20.1) checks a receipt.
 
 **Note on `linked_at`.** `new Date("2026-08-15 12:00:00")` isn't a format JavaScript guarantees. Chrome parses it as local time, and Safari has historically returned Invalid Date. Safari couldn't be tested for this spec, so it's on the Safari pass of the full-stack smoke (§20.1): open a parent's detail page and check the Linked date. If it fails there, report it as an F-item.
 
@@ -1732,9 +1734,15 @@ function shapeOf(value) {
   return Object.fromEntries(Object.keys(value).sort().map((key) => [key, shapeOf(value[key])]));
 }
 
+const better = (found, best) => {
+  const failing = (list) => list.filter(([kind]) => !NOTE_KINDS.has(kind)).length;
+  return failing(found) < failing(best) || (failing(found) === failing(best) && found.length < best.length);
+};
+
 function compare(mock, fixture, at, out) {
   if (mock === "list:empty" && isListShape(fixture)) return;
   if (isObject(fixture) && "__map__" in fixture) {
+    if (mock === "null") return void out.push(["K4", at, "null", "__map__"]);
     if (isObject(mock) && !isListShape(mock)) for (const key of Object.keys(mock)) compare(mock[key], fixture.__map__, `${at}.${key}`, out);
     else if (mock !== "list:empty") out.push(["K-type", at, "not an object", "__map__"]);
     return;
@@ -1747,7 +1755,7 @@ function compare(mock, fixture, at, out) {
       for (const candidate of listElements(fixture)) {
         const found = [];
         compare(element, candidate, `${at}[]`, found);
-        if (!best || found.length < best.length) best = found;
+        if (!best || better(found, best)) best = found;
         if (found.length === 0) break;
       }
       out.push(...best);
@@ -1834,7 +1842,7 @@ for (const file of fs.existsSync(CAPTURE) ? fs.readdirSync(CAPTURE) : []) {
     for (const fixture of candidates) {
       const found = [];
       compare(mock, fixture.body, "body", found);
-      if (!best || found.length < best.length) { best = found; bestFixture = fixture; }
+      if (!best || better(found, best)) { best = found; bestFixture = fixture; }
       if (found.length === 0) break;
     }
     for (const [kind, at, actual, expected] of best) add(kind, bestFixture.file.replace(".json", ""), at, `mock=${actual} fixture=${expected}`, row.test);
@@ -2731,6 +2739,167 @@ describe("contract-check.mjs", () => {
     expect(status).toBe(1);
   });
 });
+```
+
+### C.9.1 Task 4.2: two bugs in `scripts/contract-check.mjs` itself (verified 2026-11-14)
+
+Found while rehearsing the `pos_students_lookup@ok-search` B.6 row on the C.9 state: no mock change could resolve it, because the script itself was picking the wrong fixture variant. Apply this exact diff to `scripts/contract-check.mjs` in **both** apps as part of task 4.2, before working through B.6's table.
+
+**Bug 1 — candidate ranking ignored the note/failure distinction.** Both places that pick a "best" candidate (the list-element loop in `compare()`, and the per-route fixture-variant loop) ranked candidates purely by raw finding count. A candidate with two notes (K4/K7/K8) lost to one with a single real failure (K3/K5/K6/K-type), because 1 < 2, even though the first candidate is the correct match. This is exactly what broke `pos_students_lookup`: two `@ok` variants exist for one route (QR lookup, full-object `student`; search, list `students`), and the broken ranking picked whichever had fewer raw findings, not whichever had zero failures.
+
+**Bug 2 — a `null` mock against a `{__map__: ...}` fixture fell through to a false K-type.** The `__map__` branch only checked `isObject(mock)`; a mock shaped `"null"` isn't an object, so it fell to the `else if (mock !== "list:empty")` line and was reported as `K-type "not an object" __map__` — a failure — when it should be a K4 note like every other null-where-a-value-is-expected case.
+
+```diff
+@@ -16,7 +16,13 @@ const isObject = (value) => value !== null && typeof value === "object" && !Ar
+ const isListShape = (shape) => shape === "list:empty" || (isObject(shape) && ("__list__" in shape || "__list_union__" in shape));
+ const listElements = (shape) => ("__list__" in shape ? [shape.__list__] : shape.__list_union__);
+ 
++const better = (found, best) => {
++  const failing = (list) => list.filter(([kind]) => !NOTE_KINDS.has(kind)).length;
++  return failing(found) < failing(best) || (failing(found) === failing(best) && found.length < best.length);
++};
++
+ function compare(mock, fixture, at, out) {
+   if (mock === "list:empty" && isListShape(fixture)) return;
+   if (isObject(fixture) && "__map__" in fixture) {
++    if (mock === "null") return void out.push(["K4", at, "null", "__map__"]);
+     if (isObject(mock) && !isListShape(mock)) for (const key of Object.keys(mock)) compare(mock[key], fixture.__map__, `${at}.${key}`, out);
+     else if (mock !== "list:empty") out.push(["K-type", at, "not an object", "__map__"]);
+     return;
+   }
+   if (isListShape(mock)) {
+     ...
+     for (const element of listElements(mock)) {
+       let best = null;
+       for (const candidate of listElements(fixture)) {
+         const found = [];
+         compare(element, candidate, `${at}[]`, found);
+-        if (!best || found.length < best.length) best = found;
++        if (!best || better(found, best)) best = found;
+         if (found.length === 0) break;
+       }
+       ...
+@@ -138,7 +144,7 @@
+     for (const fixture of candidates) {
+       const found = [];
+       compare(mock, fixture.body, "body", found);
+-      if (!best || found.length < best.length) { best = found; bestFixture = fixture; }
++      if (!best || better(found, best)) { best = found; bestFixture = fixture; }
+       if (found.length === 0) break;
+     }
+```
+
+Appendix C.2 above is now this fixed version; copy it as the reference, not the one in the already-accepted task 4.1 commits.
+
+Add these two tests to `__tests__/contract/contract-check.test.ts` (directly after the existing K8 test, before the K1 test):
+
+```ts
+  it("K4: a null where the fixture has a map is a note, not a failure", () => {
+    const { status, output } = runCheck({
+      fixtures: {
+        [`${STUDENT}@ok`]: {
+          status: 200,
+          body: { limits: { __map__: { used: "number" } } },
+        },
+      },
+      captured: [
+        {
+          method: "GET",
+          url: "http://localhost:8000/students/5",
+          status: 200,
+          body: { limits: null },
+        },
+      ],
+    });
+
+    expect(output).toContain("0 failing, 1 nullability or sample notes");
+    expect(status).toBe(0);
+  });
+
+  it("matches the candidate with no failing finding, even when another has fewer notes", () => {
+    const { status, output } = runCheck({
+      fixtures: {
+        [`${STUDENT}@ok`]: {
+          status: 200,
+          body: { id: "number", a: "number", b: "number" },
+        },
+        [`${STUDENT}@ok-other`]: {
+          status: 200,
+          body: { id: "number", a: "null" },
+        },
+      },
+      captured: [
+        {
+          method: "GET",
+          url: "http://localhost:8000/students/5",
+          status: 200,
+          body: { id: 5, a: null, b: null },
+        },
+      ],
+    });
+
+    expect(output).toContain("0 failing, 2 nullability or sample notes");
+    expect(status).toBe(0);
+  });
+```
+
+Both fail on the unfixed script (the first reports `K-type ... not an object __map__`, exit 1; the second reports 1 failing, 0 notes instead of 0 failing, 2 notes) and pass on the fixed one. `contract-check.test.ts` is now 18 tests, not 16.
+
+**Verified against the live backend on 2026-11-14 (POS, `~/sunbites-pos` at `7730d62`, backend at `d12f4ea`):** with only the ranking fix, `440 responses, 31 → 30 failing, 88 → 90 notes` — the one dropped finding is exactly the `pos_students_lookup@ok-search` row. With the checkout mock (Appendix C.10) applied on top, `29 → 28 failing, 90 → 92 notes`. So task 4.2's final POS count, after both C.10 and this fix, is **28 failing**, not 29. The null/`__map__` fix (bug 2) doesn't change today's count — no live fixture currently hits that path — but is required for the new test and for correctness the next time a nullable relation is shaped as a map.
+
+### C.10 Task 4.2: the checkout mock (verified 2026-11-14)
+
+The B.6 `pos_checkout` row, rehearsed on the C.9 state: the 4 tests in `components/pos/cart-panel.test.tsx` pass, `tsc` is clean, and `test:contract` goes from 31 to 29 failing. This is the exact diff:
+
+```diff
+@@ -8,15 +8,46 @@ import { useCartStore } from "@/lib/store/cart";
+ 
+ import { CartPanel } from "./cart-panel";
+ 
++import type { Order } from "@/types/order";
++
+ const API = "http://localhost:8000";
+ 
++/** The order POST /pos/checkout returns, shaped like the backend fixture: decimal strings, and
++ * created_at as "Y-m-d H:i:s" because OrderResource sends toDateTimeString(). */
++const checkoutOrder: Order = {
++  id: 1,
++  branch_id: 1,
++  student_id: null,
++  cashier_id: 1,
++  receipt_number: "R-0001",
++  payment_method: "cash",
++  payment_method_label: "Cash",
++  subtotal: "200.00",
++  discount_amount: "0.00",
++  discount_reason: null,
++  total: "200.00",
++  amount_tendered: "500.00",
++  change_amount: "300.00",
++  reference_number: null,
++  notes: null,
++  is_credit: false,
++  credit_amount: "0.00",
++  points_earned: 0,
++  status: "completed",
++  voided_at: null,
++  void_reason: null,
++  created_at: "2026-08-15 12:00:00",
++};
++
+ /** Captures the JSON body the component actually posts to /pos/checkout. */
+ function captureCheckout() {
+   const captured: { body: Record<string, unknown> | null } = { body: null };
+   server.use(
+     http.post(`${API}/pos/checkout`, async ({ request }) => {
+       captured.body = (await request.json()) as Record<string, unknown>;
+-      return HttpResponse.json({ id: 1, receipt_number: "R-0001" });
++      return HttpResponse.json({ order: checkoutOrder } satisfies {
++        order: Order;
++      });
+     }),
+   );
+   return captured;
 ```
 
 ## Appendix D: Verified PR 2 test code (POS)
