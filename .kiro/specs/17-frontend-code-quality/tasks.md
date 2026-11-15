@@ -192,7 +192,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
   - Tests must pass on **unchanged** code. Commit `test(<area>): characterize <area> before refactor`, with the render digest.
   - [x] 5.1 POS students: list (`students/page.tsx`, including batch QR print and deleted students) and detail (`students/[id]/page.tsx`, every dialog and tab, the camera modal mocked at `getUserMedia`) (POS `98884d2` accepted 2026-11-15; found F-18, F-19)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
-  - [ ] 5.2 POS enrollment and pre-registrations (`enrollment`, `pre-registrations`, `pre-registrations/[id]`)
+  - [x] 5.2 POS enrollment and pre-registrations (`enrollment`, `pre-registrations`, `pre-registrations/[id]`) (POS `f7ffcb9` accepted 2026-11-15; found F-20)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
   - [ ] 5.3 POS references (inventory, users list, create and detail, branches, meal-planner, parents list and detail, subscription-config, system-settings, feedback)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
