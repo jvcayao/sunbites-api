@@ -194,7 +194,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
   - [x] 5.2 POS enrollment and pre-registrations (`enrollment`, `pre-registrations`, `pre-registrations/[id]`) (POS `f7ffcb9` accepted 2026-11-15; found F-20)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
-  - [ ] 5.3 POS references (inventory, users list, create and detail, branches, meal-planner, parents list and detail, subscription-config, system-settings, feedback)
+  - [x] 5.3 POS references (inventory, users list, create and detail, branches, meal-planner, parents list and detail, subscription-config, system-settings, feedback) (POS `bb7d6b1`, `699eb61`, `1dfb5e7`, `e02ebcb`, accepted 2026-11-26; see H10's new note — fix before task 6)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
   - [ ] 5.4 POS reports (activity, analytics and its `components/analytics/*`, billing, credits, daily-summary, inventory, sales, students, subscription, wallet and `wallet-history-panel`) and each `loading.tsx`
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
