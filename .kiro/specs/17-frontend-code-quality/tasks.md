@@ -207,7 +207,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - navigation, `reminder-bell`, `echo-provider`, `providers`, root layout and page;
     - `hooks/*` and `lib/api/*` in Appendix A.
     - _Requirements: 4.1, 4.2, 4.4, 4.6, 5.3_
-  - [ ] 5.7 Portal auth (login, activate, forgot-password, reset-password) and the `(portal)` layout
+  - [x] 5.7 Portal auth (login, activate, forgot-password, reset-password) and the `(portal)` layout (portal `8f58ccf`, `2e1ccd0`, accepted 2026-11-27; no new bugs, a component-duplication smell noted for task 6.3)
     - _Requirements: 4.1, 4.2, 4.4, 4.6, 5.3_
   - [ ] 5.8 Portal dashboard, students list, student detail (shell, header, QR actions, all four tabs)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
