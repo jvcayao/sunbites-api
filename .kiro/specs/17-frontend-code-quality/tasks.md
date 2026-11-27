@@ -209,7 +209,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - _Requirements: 4.1, 4.2, 4.4, 4.6, 5.3_
   - [x] 5.7 Portal auth (login, activate, forgot-password, reset-password) and the `(portal)` layout (portal `8f58ccf`, `2e1ccd0`, accepted 2026-11-27; no new bugs, a component-duplication smell noted for task 6.3)
     - _Requirements: 4.1, 4.2, 4.4, 4.6, 5.3_
-  - [ ] 5.8 Portal dashboard, students list, student detail (shell, header, QR actions, all four tabs)
+  - [x] 5.8 Portal dashboard, students list, student detail (shell, header, QR actions, all four tabs) (portal `e11b92c`, `d6b86cd`, `626566f`, `019b8b0`, `f5cf6c7`, accepted 2026-11-27; found F-32 to F-34)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
   - [ ] 5.9 Portal feedback, profile, notifications, meal plan, public pre-registration (form and `lib/validation/pre-registration.ts` messages, reCAPTCHA provider mocked), `echo-provider`, `providers`, root layout and page
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
