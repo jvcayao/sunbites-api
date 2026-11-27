@@ -196,7 +196,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
   - [x] 5.3 POS references (inventory, users list, create and detail, branches, meal-planner, parents list and detail, subscription-config, system-settings, feedback) (POS `bb7d6b1`, `699eb61`, `1dfb5e7`, `e02ebcb`, accepted 2026-11-26; found and fixed the H10 fake-clock leak, POS `b0e8704` + portal `d373508`, accepted 2026-11-27)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
-  - [ ] 5.4 POS reports (activity, analytics and its `components/analytics/*`, billing, credits, daily-summary, inventory, sales, students, subscription, wallet and `wallet-history-panel`) and each `loading.tsx`
+  - [x] 5.4 POS reports (activity, analytics and its `components/analytics/*`, billing, credits, daily-summary, inventory, sales, students, subscription, wallet and `wallet-history-panel`) and each `loading.tsx` (POS `8e3e778`, `f3b36d0`, `930de79`, `2720538`, accepted 2026-11-27; found F-21 to F-25)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
   - [ ] 5.5 POS checkout (`(pos)/pos/page.tsx`, `components/pos/*`: menu grid, cart panel, student search, menu management, inventory tab, transaction history, receipt, void modal; `hooks/use-pos-keyboard-shortcuts.ts`)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
