@@ -198,7 +198,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
   - [x] 5.4 POS reports (activity, analytics and its `components/analytics/*`, billing, credits, daily-summary, inventory, sales, students, subscription, wallet and `wallet-history-panel`) and each `loading.tsx` (POS `8e3e778`, `f3b36d0`, `930de79`, `2720538`, accepted 2026-11-27; found F-21 to F-25)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
-  - [ ] 5.5 POS checkout (`(pos)/pos/page.tsx`, `components/pos/*`: menu grid, cart panel, student search, menu management, inventory tab, transaction history, receipt, void modal; `hooks/use-pos-keyboard-shortcuts.ts`)
+  - [x] 5.5 POS checkout (`(pos)/pos/page.tsx`, `components/pos/*`: menu grid, cart panel, student search, menu management, inventory tab, transaction history, receipt, void modal, insufficient-funds modal; `hooks/use-pos-keyboard-shortcuts.ts`) (POS `34c12bf`, `473b21c`, `13ee459`, `8b40064`, `113f4b3`, accepted 2026-11-27; found F-26 to F-29)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
   - [ ] 5.6 POS shell and the rest:
     - `(kitchen)` and `(pos)` layouts (design §7.2 cases), `(kiosk)` layout and kiosk;
