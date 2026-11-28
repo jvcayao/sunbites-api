@@ -182,7 +182,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Commit `refactor(types): match API response types to the backend`. The body lists each row and the fixture cited.
     - _Requirements: 2.2, 2.7, 2.8_
 
-- [ ] 5. Characterization tests and render fixtures (design §6.1; one commit per sub-task)
+- [x] 5. Characterization tests and render fixtures (design §6.1; one commit per sub-task)
   - Each sub-task:
     - writes or extends the screen test files listed;
     - loads every Appendix A file in its area;
@@ -211,7 +211,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - _Requirements: 4.1, 4.2, 4.4, 4.6, 5.3_
   - [x] 5.8 Portal dashboard, students list, student detail (shell, header, QR actions, all four tabs) (portal `e11b92c`, `d6b86cd`, `626566f`, `019b8b0`, `f5cf6c7`, accepted 2026-11-27; found F-32 to F-34)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
-  - [ ] 5.9 Portal feedback, profile, notifications, meal plan, public pre-registration (form and `lib/validation/pre-registration.ts` messages, reCAPTCHA provider mocked), `echo-provider`, `providers`, root layout and page
+  - [x] 5.9 Portal feedback, profile, notifications, meal plan, public pre-registration (form and `lib/validation/pre-registration.ts` messages, reCAPTCHA provider mocked), `echo-provider`, `providers`, root layout and page (portal `61eeb0d`, `1afd36a`, `a5b52c9`, `9650e5d`, accepted 2026-11-28; found F-35 to F-37. **Task 5 complete in both apps.**)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
 
 - [ ] 6. Refactor (each commit: all gates, render fixtures compare unchanged, digest equal to the previous commit)
