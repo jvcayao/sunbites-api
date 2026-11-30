@@ -973,6 +973,7 @@ The POS gets `lib/format.ts`. The portal already has one; its `groupByDate` pair
 | `formatPeso` | 8 | `(n: number \| null \| undefined) => "₱" + (n ?? 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })` | 6 copies already accept null; the dashboard and wallet-history-panel copies take `number` only. Identical output for numbers. **Verified 2026-10-31** |
 | `formatDate` | 6 | `toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })` | null handling differs (`"—"` vs none). Keep two names if the null contract differs: `formatDate(iso)` and `formatDateOrDash(iso \| null)` |
 | `formatDateTime`, `getDateRange`, `fmt`, `groupByDate`, `formatTime`, `getSchoolYear`, `getDefaultSchoolYear`, `getDefaultSchoolMonth`, `parsePositiveInt`, `historyRowClass` | 2–5 each | decided per helper in its task after a byte-for-byte diff of the copies | any copy whose output differs keeps its own name (Req 7.2); a defect goes to Track B |
+| **Found in task 6.2.e, not previously registered:** `reports/inventory`'s `getPresetDates` | 5th copy | Same signature and purpose as the 4 registered `getDateRange` copies above, just named differently in this one file. Diff it against them in whichever task does `getDateRange`'s merge | — |
 
 ### 9.2 Components
 
