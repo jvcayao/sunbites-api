@@ -224,7 +224,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
   - [ ] 6.2 Split files over 400 lines (design §8; verbatim moves only)
     - One commit per sub-task:
       - [x] 6.2.a POS `students/[id]` (design §8 map); (POS `cd19ed4`, accepted 2026-11-30; screen file 3270→1276 lines, still over 400 as expected — `WalletTopUpModal`/`StatusPickerDialog` deferred to 6.3 may not be enough on their own, flagged for whoever picks up 6.3/that merge)
-      - [ ] 6.2.b POS `students` list;
+      - [x] 6.2.b POS `students` list; (POS `a01cdd5`, accepted 2026-11-30; 1851→924 lines, 6 new files; `SCHOOL_MONTHS`/`ENROLLMENT_STATUS_CONFIG` each duplicated once between the screen and a new file, correctly deferred to §9's dedup pass)
       - [ ] 6.2.c POS enrollment and pre-registrations;
       - [ ] 6.2.d POS references;
       - [ ] 6.2.e POS reports and `lib/api/reports.ts`;
