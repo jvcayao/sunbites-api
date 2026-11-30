@@ -991,7 +991,7 @@ The POS gets `lib/format.ts`. The portal already has one; its `groupByDate` pair
 
 ### 9.3 Authorised photo fetch
 
-There are 4 copies (FA-07). `lib/api/photos.ts`:
+**Merged in task 6.3 (POS `f23f1ee`).** There are 4 copies, all POS-only (FA-07): `student-row.tsx`, `batch-qr-modal.tsx` ×2 (`PrintCard` and `QrCard`, byte-identical to each other — easy to miss at a file-level grep), `student-detail-screen.tsx`. `lib/api/photos.ts`:
 
 ```ts
 /** Fetches an auth-protected image and returns an object URL. The caller must URL.revokeObjectURL it on cleanup. */
@@ -1000,6 +1000,8 @@ export async function fetchAuthorizedImageUrl(url: string): Promise<string>;
 
 - It sends `Accept: image/*`, `Authorization: Bearer …` and `X-Branch-Id`, read from `useAuthStore.getState()` (H15).
 - Callers keep their effect, `catch(() => {})`, and revoke on cleanup.
+- The one real difference: `student-detail-screen.tsx`'s copy never sent `Accept: image/*`. H15 already resolves this ("the shared function keeps all three headers"), so the canonical 3-header version is correct — that call site now sends `Accept` for the first time, a one-line request-header completion, not an ambiguity.
+- **Not a 5th copy:** the portal's `studentsApi.fetchPhoto` (`lib/api/portal.ts`) looks similar but has a genuinely different shape — no `X-Branch-Id` (parents aren't branch-scoped), builds its own URL from an `id` instead of taking a `url` param, and returns `string | null` instead of throwing (its sole caller relies on the null-return contract, with no `catch`). Portal is untouched by this merge.
 
 ## 10. Data layer (Req 8)
 
