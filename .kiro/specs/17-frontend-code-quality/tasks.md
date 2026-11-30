@@ -221,7 +221,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Tests: unit-test `useAuthHydrated`: `renderToString` gives empty HTML, and `hydrateRoot` gives no mismatch and then shows the children (set `IS_REACT_ACT_ENVIRONMENT`). Static-route tests don't change. Dynamic-route tests switch their render target to the screen in the same commit, because `next build` type-checks them (H24), and their assertions don't change.
     - Commit per app `refactor(app): thin page shells and auth hydration hook`.
     - _Requirements: 5.1, 5.2, 5.3, 9.3_
-  - [ ] 6.2 Split files over 400 lines (design §8; verbatim moves only)
+  - [x] 6.2 Split files over 400 lines (design §8; verbatim moves only)
     - One commit per sub-task:
       - [x] 6.2.a POS `students/[id]` (design §8 map); (POS `cd19ed4`, accepted 2026-11-30; screen file 3270→1276 lines, still over 400 as expected — `WalletTopUpModal`/`StatusPickerDialog` deferred to 6.3 may not be enough on their own, flagged for whoever picks up 6.3/that merge)
       - [x] 6.2.b POS `students` list; (POS `a01cdd5`, accepted 2026-11-30; 1851→924 lines, 6 new files; `SCHOOL_MONTHS`/`ENROLLMENT_STATUS_CONFIG` each duplicated once between the screen and a new file, correctly deferred to §9's dedup pass)
@@ -229,7 +229,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
       - [x] 6.2.d POS references; (POS `505aabf`, `f980858`, `6d9911a`, `ec5d461`, `1e3346c`, `1165ece`, accepted 2026-11-30; a create/edit-user form duplication noted for §9, naming mismatch govt-ids-section vs government-ids-section)
       - [x] 6.2.e POS reports and `lib/api/reports.ts`; (POS `78e4c9e`, `1ca367d`, `99eee1d`, `1872ff1`, `80cd4f7`, `908055a`, `45f2756`, `9e42c46`, accepted 2026-11-30; `lib/api/reports.ts` 440→76 lines, split by domain into `lib/api/reports/*.ts`, zero caller changes; found a 5th `getDateRange` copy, registered in §9.1)
       - [x] 6.2.f POS checkout components, `notification-bell`, notifications, reminders, dashboard; (POS `d9877b1`, `0b39984`, `9839229`, `8609be2`, `f2eb681`, `50a163c`, `0f7f970`, accepted 2026-11-30; fixup `efb314e` for a missed prettier issue in 2 new files; last POS cluster in 6.2 — only 6.2.g (portal) remains)
-      - [ ] 6.2.g portal `pre-registration-form`, notifications page, `notification-bell`.
+      - [x] 6.2.g portal `pre-registration-form`, notifications page, `notification-bell`; (portal `58fb318`, `412cf4b`, `80d5a06`, accepted 2026-11-30; pre-registration-form 958→410, notification-bell 569→375, notifications-screen 582→543; found portal's own `NotificationDetailSheet` pair, registered in §9.2. **Task 6.2 (file splits, both apps) is complete.**)
     - Tests: existing tests unchanged; render fixtures unchanged; the size check (design §8) prints none of the files the sub-task covered.
     - Commit `refactor(<area>): split <file> into components`.
     - _Requirements: 6.1, 6.2, 6.3, 6.4_
