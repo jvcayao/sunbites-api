@@ -215,7 +215,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
 
 - [ ] 6. Refactor (each commit: all gates, render fixtures compare unchanged, digest equal to the previous commit)
-  - [ ] 6.1 Route shells and auth hydration (design §7.1, §7.2)
+  - [x] 6.1 Route shells and auth hydration (design §7.1, §7.2) (POS `dc47143`, portal `298f68e`, accepted 2026-11-30; render-fixture digest confirmed unchanged in both apps)
     - The 38 POS and 9 portal `page.tsx` that start with `"use client"` become server shells rendering `XScreen` from `_components/`. The other 6 stay as they are (design §7.1). The 7 dynamic routes follow the table in design §7.1 exactly. Fix relative imports. Add `lib/store/use-auth-hydrated.ts`, and use it in the `(kitchen)`, `(pos)` and `(portal)` layouts.
     - Before the commit, save the `Route (app)` table from `next build`. After it, the table must be identical, and the server smoke (design §7.1) must pass.
     - Tests: unit-test `useAuthHydrated`: `renderToString` gives empty HTML, and `hydrateRoot` gives no mismatch and then shows the children (set `IS_REACT_ACT_ENVIRONMENT`). Static-route tests don't change. Dynamic-route tests switch their render target to the screen in the same commit, because `next build` type-checks them (H24), and their assertions don't change.
