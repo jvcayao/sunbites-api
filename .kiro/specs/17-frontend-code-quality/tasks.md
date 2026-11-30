@@ -228,7 +228,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
       - [x] 6.2.c POS enrollment and pre-registrations; (POS `c3fb014`, accepted 2026-11-30; hit H29, resolved by keeping `EnrollmentSuccessView` inline; enrollment 1358→767, pre-registration detail 814→471)
       - [x] 6.2.d POS references; (POS `505aabf`, `f980858`, `6d9911a`, `ec5d461`, `1e3346c`, `1165ece`, accepted 2026-11-30; a create/edit-user form duplication noted for §9, naming mismatch govt-ids-section vs government-ids-section)
       - [x] 6.2.e POS reports and `lib/api/reports.ts`; (POS `78e4c9e`, `1ca367d`, `99eee1d`, `1872ff1`, `80cd4f7`, `908055a`, `45f2756`, `9e42c46`, accepted 2026-11-30; `lib/api/reports.ts` 440→76 lines, split by domain into `lib/api/reports/*.ts`, zero caller changes; found a 5th `getDateRange` copy, registered in §9.1)
-      - [ ] 6.2.f POS checkout components, `notification-bell`, notifications, reminders, dashboard;
+      - [x] 6.2.f POS checkout components, `notification-bell`, notifications, reminders, dashboard; (POS `d9877b1`, `0b39984`, `9839229`, `8609be2`, `f2eb681`, `50a163c`, `0f7f970`, accepted 2026-11-30; fixup `efb314e` for a missed prettier issue in 2 new files; last POS cluster in 6.2 — only 6.2.g (portal) remains)
       - [ ] 6.2.g portal `pre-registration-form`, notifications page, `notification-bell`.
     - Tests: existing tests unchanged; render fixtures unchanged; the size check (design §8) prints none of the files the sub-task covered.
     - Commit `refactor(<area>): split <file> into components`.
