@@ -233,7 +233,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Tests: existing tests unchanged; render fixtures unchanged; the size check (design §8) prints none of the files the sub-task covered.
     - Commit `refactor(<area>): split <file> into components`.
     - _Requirements: 6.1, 6.2, 6.3, 6.4_
-  - [ ] 6.3 One copy per helper and component (design §9)
+  - [x] 6.3 One copy per helper and component (design §9); (POS `07b5cab` lib/format.ts, `0147f58` WalletTopUpModal/StatusPickerDialog, `f23f1ee` lib/api/photos.ts, `284c9c7` create/edit-user sections, `d67f718` FormField/FieldError, `b5a6b02`/`8c4b2e1`/`844e4da` TableRowSkeleton/StatusBadge/SummaryCard, `a8ef992`/`0012fd1` the singles; portal `653bca8` groupByDate/NotificationDetailSheet. Accepted 2026-12-01. 5 new F-items found and registered (F-38 through F-43, one F-42 later withdrawn as a non-issue), all deferred to PR 4 rather than resolved inline, per every difference-looks-like-a-defect call in this task)
     - POS `lib/format.ts`; the shared components (identical copies merged; same-named different components renamed); `WalletTopUpModal` and `StatusPickerDialog` merged with per-caller props (H4, H13); `lib/api/photos.ts` (H15). Portal `groupByDate` and `NotificationDetailSheet`.
     - Before each merge, diff the copies. The commit body records each difference and how it was kept. A difference that looks like a defect: stop and report (FB-04 / new F-item).
     - Tests: unit tests for `lib/format.ts` (null, 0, negatives, thousands, every copy's former call pattern) and `fetchAuthorizedImageUrl` (headers sent, object URL returned); render fixtures unchanged.
