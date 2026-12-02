@@ -239,7 +239,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Tests: unit tests for `lib/format.ts` (null, 0, negatives, thousands, every copy's former call pattern) and `fetchAuthorizedImageUrl` (headers sent, object URL returned); render fixtures unchanged.
     - Commit per area `refactor(<area>): one copy of <helper|component>`.
     - _Requirements: 7.1, 7.2, 7.3, 7.4_
-  - [ ] 6.4 Data layer (design §10)
+  - [x] 6.4 Data layer (design §10); accepted 2026-12-02. POS, 16 domains (`system` `e71acb3`, `parents` `8c899ad`, `users` `868d6d3`, `inventory` `bc79d45`, `menu` `11f7473`, `transactions` `864dbe1`, `enrollment` `dc1d113`, `branches` `7c27456`, `announcements` `fd6b1e3`, `feedback` `99b8578`, `meal-planner` `aa9f698`, `pre-registrations` `6c28797`, `notifications` `cfc0bfc`+`700f6a2` shared hooks, `reminders` `25feb5f`, `reports` `e2d39a7`, `students` `3547a59`/`4d39424`/`1bc8869`/`170d366`/`f0cf942`). Portal, 6 domains (`dashboard` `323f753`, `feedback` `677aeee`, `meal-plan` `fb35a71`, `profile` `32e152e`, `students` `adf5558`, `notifications` `84c3698`+`d5625f6` shared hooks). Every key verified byte-identical to its pre-existing literal; 2 new F-items (F-44 POS, F-45 portal — both the same delete-notification silent-failure gap, deferred to PR 4, not fixed here)
     - `lib/queries/{domain}.ts` per the design §10.1 table; every `useQuery`, `invalidateQueries`, `setQueryData` and `removeQueries` uses the factories; shared mutations in `hooks/`. One commit per domain group.
     - The commit body carries the before/after key and invalidation table (design §10.2), and it must be identical.
     - Any mutation found that leaves another screen stale is recorded for Appendix B §B.5 (FB-04), not fixed.
