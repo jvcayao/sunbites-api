@@ -251,7 +251,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Tests: `lib/permissions.test.ts` covering every capability × admin, manager, supervisor, cashier, plus one multi-role user; role characterization tests unchanged.
     - Commit `refactor(auth): route UI role checks through one capability map`.
     - _Requirements: 2.6, 7.2_
-  - [ ] 6.6 Zod 4 APIs and schema location (design §11.1)
+  - [x] 6.6 Zod 4 APIs and schema location (design §11.1); accepted 2026-12-02. POS (`9a2a752`, `21ae07d`, `8c87385`, `a59225c`, `b87ffa9`, `7f2df32`), portal (`e0cc0ed`, `3fc2d4e`, `9a83d28`, `e6fc028`). Found and documented **H30**: `z.email(msg).max(n)` leaks the email message into the too-big error — confirmed empirically, caught in 3 sites (2 POS, 1 portal, the portal one reverted before ever being committed), each kept on `z.string().email(msg)` instead. No new Appendix B.4 F-items — nothing here changed a field rule, only location and Zod 4 call shape
     - `z.flattenError`, `z.email`, `error`; schemas to `lib/validation/{domain}.ts`.
     - Tests: unit tests per validation file asserting the exact messages for each invalid input the characterization tests use, and that previously valid inputs still pass.
     - Commit per app `refactor(validation): Zod 4 APIs and shared schemas`.
