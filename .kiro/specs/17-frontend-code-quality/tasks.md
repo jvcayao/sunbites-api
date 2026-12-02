@@ -246,7 +246,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Tests: a unit test per domain file asserting each key factory equals today's literal; characterization request counts unchanged.
     - Commit `refactor(queries): define <domain> query keys and options once`.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
-  - [ ] 6.5 POS role gates through `lib/permissions.ts` (design §4.7)
+  - [x] 6.5 POS role gates through `lib/permissions.ts` (design §4.7); accepted 2026-12-02 (POS `08115e3`, `0633930`, `86737d5`, `6e76558`, `8d5f0cb`, `f4f82f1`). 32 capabilities, every role list independently cross-checked against Appendix B.3's table and matched exactly. All 74 `roles.includes()` sites migrated except 2 (users-screen.tsx, branches-tab.tsx) that display a different staff record's role, not the viewer's — confirmed and correctly left alone. `lib/permissions.test.ts`: 132 tests, independently restates B.3's expected roles rather than re-deriving them from the map itself
     - One capability per distinct gate, each citing its backend route and `role:`. Today's role lists are kept even where Appendix B §B.3 marks a mismatch (those are F-items for PR 4).
     - Tests: `lib/permissions.test.ts` covering every capability × admin, manager, supervisor, cashier, plus one multi-role user; role characterization tests unchanged.
     - Commit `refactor(auth): route UI role checks through one capability map`.
