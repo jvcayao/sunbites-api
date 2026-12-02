@@ -256,7 +256,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Tests: unit tests per validation file asserting the exact messages for each invalid input the characterization tests use, and that previously valid inputs still pass.
     - Commit per app `refactor(validation): Zod 4 APIs and shared schemas`.
     - _Requirements: 9.1, 9.2_
-  - [ ] 6.7 Remaining effect workarounds (design §7.3)
+  - [x] 6.7 Remaining effect workarounds (design §7.3); accepted 2026-12-02. POS `bf4fc0b`, portal `ce99ef6`. QR print root now `{open && createPortal(cardGrid, document.body)}` (batch-qr-modal.tsx, not student-detail-screen.tsx as originally guessed); portal's wallet-tab alert input is now a derived value, and its sync effect turned out to be fully dead weight (the read-only view never read it); both apps' `echo-provider.tsx` now read `lib/echo-store.ts` via `useSyncExternalStore`, channel auth endpoints unchanged. Also surfaced **H31**: portal's known login-page flake isn't fully fixed by `--runInBand` as previously assumed — confirmed independently (2 failures in 11 consecutive runs), documented, not root-caused
     - The QR print root via `createPortal`; the portal wallet alert input derived; `lib/echo-store.ts` in both apps replacing the `setEcho` effect.
     - Tests: an echo store unit test (connect, disconnect and token change, subscribers notified); render fixtures unchanged (the print root DOM included).
     - Commit `refactor: replace setState-in-effect workarounds`.
