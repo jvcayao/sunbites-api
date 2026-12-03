@@ -299,7 +299,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
       - [ ] 8.1.20 Fix the query-factory footguns: `studentQueries.detail`/`parentQueries.detail`/`inventoryQueries.logs` all take a nullable id and cast with `id!` — switch to `skipToken` so callers can drop `enabled`; add a `parsePositiveInt` guard to `user-detail-screen.tsx`'s raw id parse, matching the student/parent detail screens.
       - [ ] 8.1.21 Replace the 4 inconsistent manual-timer search-debounce implementations (`users-screen.tsx`, `feedback-screen.tsx`, `students-report-screen.tsx`, and `menu-grid.tsx`'s client-side filter) with the existing `hooks/use-debounce.ts`.
     - _Requirements: 13.5_
-  - [ ] 8.2 Raise coverage thresholds to the measured values (never lower)
+  - [x] 8.2 Raise coverage thresholds to the measured values (never lower); accepted 2026-12-03. POS `59c7924` (72/43/56/56 → 88.85/83.62/96.51/96.51), portal `1b534da` (80/45/48/48 → 93.75/87.65/97.35/97.35). Both threshold sets independently re-verified against the real measured coverage. Portal's acceptance was briefly held: the implementer's first "10 clean runs" check used two flawed greps that couldn't actually detect a failing test; a corrected check found `npm run test:coverage` reproduces H31 ~10/10 (worse than COMPILED_TESTS, and unlike that case `--runInBand` does not help) — independently confirmed, and confirmed the coverage percentages themselves are correct and unaffected. H31 addended accordingly
     - Tests: `npm run test:coverage` passes at the new thresholds.
     - Commit `test: raise coverage thresholds to measured values`.
     - _Requirements: 4.5_
