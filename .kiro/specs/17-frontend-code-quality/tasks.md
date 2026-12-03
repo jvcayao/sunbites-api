@@ -214,7 +214,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
   - [x] 5.9 Portal feedback, profile, notifications, meal plan, public pre-registration (form and `lib/validation/pre-registration.ts` messages, reCAPTCHA provider mocked), `echo-provider`, `providers`, root layout and page (portal `61eeb0d`, `1afd36a`, `a5b52c9`, `9650e5d`, accepted 2026-11-28; found F-35 to F-37. **Task 5 complete in both apps.**)
     - _Requirements: 4.1, 4.2, 4.4, 4.6_
 
-- [ ] 6. Refactor (each commit: all gates, render fixtures compare unchanged, digest equal to the previous commit)
+- [x] 6. Refactor (each commit: all gates, render fixtures compare unchanged, digest equal to the previous commit); all of 6.1-6.8 accepted 2026-12-03, both apps
   - [x] 6.1 Route shells and auth hydration (design §7.1, §7.2) (POS `dc47143`, portal `298f68e`, accepted 2026-11-30; render-fixture digest confirmed unchanged in both apps)
     - The 38 POS and 9 portal `page.tsx` that start with `"use client"` become server shells rendering `XScreen` from `_components/`. The other 6 stay as they are (design §7.1). The 7 dynamic routes follow the table in design §7.1 exactly. Fix relative imports. Add `lib/store/use-auth-hydrated.ts`, and use it in the `(kitchen)`, `(pos)` and `(portal)` layouts.
     - Before the commit, save the `Route (app)` table from `next build`. After it, the table must be identical, and the server smoke (design §7.1) must pass.
@@ -261,7 +261,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - Tests: an echo store unit test (connect, disconnect and token change, subscribers notified); render fixtures unchanged (the print root DOM included).
     - Commit `refactor: replace setState-in-effect workarounds`.
     - _Requirements: 9.3_
-  - [ ] 6.8 Lint to zero (design §11.2)
+  - [x] 6.8 Lint to zero (design §11.2); accepted 2026-12-03. POS `4d2131d` (7 reasoned disables, each checked individually — camera-modal.tsx's got its own "data: URL" wording rather than the blob-URL one, since it genuinely is a `canvas.toDataURL()` output), portal `a0c5a85` (was already at 0 warnings; implementer additionally hardened portal's `quality:validate` the same way, beyond the literal POS-only brief, since it had the identical enforcement gap). Both apps' `npm run quality:validate` verified to exit 0, not just a standalone `eslint .`
     - Reasoned single-line disables for the `<img>` cases and `client.ts:56`. `quality:validate` uses `eslint --max-warnings 0`.
     - Tests: `npm run quality:validate` passes; suite unchanged.
     - Commit `chore(lint): zero warnings, enforce in quality:validate`.
