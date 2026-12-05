@@ -317,7 +317,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - _Requirements: 14.3, 13.4_
   - [x] 9.3 FB-03: the detail-page top-up refreshes the student list (design §15.3). Done (POS `9c3332a`), accepted 2026-12-05. One-line fix: `studentKeys.listAll` added to the detail screen's `WalletTopUpModal` `invalidateKeys`, matching the list screen's own call exactly (confirmed by reading both call sites and `studentKeys.listAll`'s value, `["students"]`, matching design's text). Test shares one real `QueryClient` across two separate mounts (list, then detail, then list again), configured with the real `staleTime: 60_000` from `app/providers.tsx` (confirmed) rather than the test-utils default, so it genuinely exercises the staleTime window the bug lives in; asserts the request count, not just the UI. Confirmed red before the fix, green after. Independently verified: suite 1580/1580, `TZ=Asia/Manila RENDER_FIXTURES=compare` clean, type-check/lint 0, format:check clean (3 pre-existing), `test:contract` 0 failing/8 exceptions (unchanged).
     - _Requirements: 14.4_
-  - [ ] 9.4 FB-04.n: each refresh gap the user approved from Appendix B §B.5, one commit each, same test pattern as 9.3
+  - [x] 9.4 FB-04.n: each refresh gap the user approved from Appendix B §B.5, one commit each, same test pattern as 9.3. Nothing to do — checked 2026-12-05: B.5 has only ever had the one row (the detail-page wallet top-up), already approved and shipped as FB-03 (task 9.3). Tasks 6.3/6.4 found no other refresh gaps to add to the register.
     - _Requirements: 14.5_
   - [ ] 9.5 F-4+: each frontend/backend mismatch the user approved from Appendix B, one commit each; failing test first with fixture-shaped data
     - _Requirements: 2.8, 14.7_
