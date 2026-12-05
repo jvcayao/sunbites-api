@@ -1474,6 +1474,8 @@ Generated on 2026-11-07 by audit scripts against backend `6c800be` (Laravel 13.4
 
 ### B.0 Decisions waiting for the user
 
+**All "PR 4" rows below approved by the user on 2026-12-05 for task 9.5**, except F-9 and F-12 (disposition "Either" — not frontend-only, still undecided where they land) and F-6/F-7/F-8/F-13 (disposition "Backend" — out of scope for this spec). Each approved row is implemented with its own commit, failing test first, same as §15.3/9.3's pattern.
+
 Each one changes what someone sees, so none is done until the user approves it. "Backend" means it needs a backend change, which this spec can't make (Req 2.11), so it would be a proposed Spec 16-style item.
 
 | ID | What users see today | Evidence | Recommended | Where |
