@@ -310,9 +310,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
 ## PR 4 phase: Track B2 (same branch, after task 8.3; failing test first except FB-01)
 
 - [ ] 9. Approved fixes
-  - [ ] 9.0 Next.js security upgrade, both apps (design §13.4 addendum)
-    - `npm install next@16.5.0` in each app (plain install, not `next upgrade --agent=security`). Full gates re-run: suite 3x, `TZ=UTC`, faked-clock sweep, `test:contract`, size check, `RENDER_FIXTURES=compare`.
-    - Commit per app `chore(deps): upgrade next to 16.5.0, fixes 7 moderate security advisories`.
+  - [x] 9.0 Next.js security upgrade, both apps (design §13.4 addendum). Done (POS `d387b0d`, portal `68c810f`), accepted 2026-12-05. First pass left `next` on a caret range (`npm install` defaults to one, `save-exact` isn't set in either app) and skipped `eslint-config-next`, breaking task 1.1's original exact-pin convention — sent back; redo used `--save-exact` and bumped both to `16.5.0` exact, confirmed in `package.json` and `node_modules`. Also rolled in portal's missing `--runInBand` on the `test:contract` script (H31 — the one gate command that had never gotten it). Independently re-verified both apps myself: installed versions, full suite, `RENDER_FIXTURES=compare`, `test:contract` (POS 0 failing/8 exceptions, portal 0 failing/10 exceptions), size check, and confirmed `npm audit` no longer lists `next` at all (was 7 advisories) and `next build` no longer prints the `SecurityFatalError` nudge.
   - [ ] 9.1 FB-01: POS token comment (design §15.1)
     - Replace the docblock; add the `sessionStorage` restore test to `lib/store/auth.test.ts`.
     - Commit `docs(auth): FB-01 say the staff token is persisted per tab`.
