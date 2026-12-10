@@ -250,20 +250,33 @@ describe("StudentCard", () => {
 - Snapshot tests — prefer explicit `expect` assertions
 - Next.js routing internals (`useRouter` behaviour)
 
+### Refactor Gates (mandatory for any change that must not alter behavior)
+
+A Track A–style refactor — moving or splitting code with no visible change — is not done until
+all of these pass, in both apps:
+
+- **Characterization tests first.** Before refactoring a screen, its existing (or newly written)
+  test file must call `expectRenderFixture` at each settled UI state, with fixtures recorded via
+  `TZ=Asia/Manila RENDER_FIXTURES=record`.
+- **Render-fixture compare on every refactor commit:**
+  `TZ=Asia/Manila RENDER_FIXTURES=compare npx jest`. A digest change means the refactor changed
+  real output — fix the code, never re-record the fixture to make it pass.
+- **Contract check:** `npm run test:contract` must exit 0. Mock data in `__tests__/mocks/` must
+  match the backend's real response shape (type, nullability, enum values) — a passing frontend
+  type is not evidence of what the API actually sends; check the backend fixture or code.
+- **Coverage never drops.** `npm run test:coverage` must meet each app's threshold in
+  `jest.config.ts`. The threshold is set to the measured value and only ever raised, never
+  lowered — don't treat a fixed percentage below the configured value as acceptable in either
+  app; check `jest.config.ts` for the current number rather than assuming 80%.
+
+These gates exist to catch exactly two regression classes a refactor can introduce invisibly:
+a markup change with no failing assertion, and a mock that quietly drifted from what the backend
+really returns.
+
 ### Coverage Threshold
-Both Next.js apps target **80% coverage** for branches, functions, lines, and statements. Configure in `jest.config.ts`:
 
-```typescript
-coverageThreshold: {
-  global: {
-    branches: 80,
-    functions: 80,
-    lines: 80,
-    statements: 80,
-  },
-},
-```
-
+Configured per app in `jest.config.ts`'s `coverageThreshold.global`, at the measured value for
+branches/functions/lines/statements — never a fixed round number, and never lowered once raised.
 Run with `npm run test:coverage`.
 
 ---
