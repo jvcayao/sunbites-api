@@ -14,8 +14,6 @@ use Illuminate\Support\Facades\DB;
 
 class AnalyticsController extends Controller
 {
-    private ?bool $isSqliteDriver = null;
-
     public function index(ShowAnalyticsRequest $request): JsonResponse
     {
         $validated = $request->validated();
@@ -37,31 +35,19 @@ class AnalyticsController extends Controller
         ], 200, [], JSON_PRESERVE_ZERO_FRACTION);
     }
 
-    private function isSqlite(): bool
-    {
-        return $this->isSqliteDriver ??= DB::getDriverName() === 'sqlite';
-    }
-
     private function yearMonthExpr(string $column): string
     {
-        return $this->isSqlite()
-            ? "strftime('%Y-%m', {$column})"
-            : "DATE_FORMAT({$column}, '%Y-%m')";
+        return "DATE_FORMAT({$column}, '%Y-%m')";
     }
 
     private function hourExpr(string $column): string
     {
-        return $this->isSqlite()
-            ? "CAST(strftime('%H', {$column}) AS INTEGER)"
-            : "HOUR({$column})";
+        return "HOUR({$column})";
     }
 
     private function jsonExtract(string $column, string $path): string
     {
-        // SQLite's json_extract returns unquoted values natively; MySQL needs JSON_UNQUOTE
-        return $this->isSqlite()
-            ? "json_extract({$column}, '{$path}')"
-            : "JSON_UNQUOTE(JSON_EXTRACT({$column}, '{$path}'))";
+        return "JSON_UNQUOTE(JSON_EXTRACT({$column}, '{$path}'))";
     }
 
     private function collectionRate(float $paid, float $unpaid): float
