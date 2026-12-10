@@ -10,6 +10,7 @@ use App\Models\Student;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class SpendingSummaryController extends Controller
 {
@@ -26,7 +27,9 @@ class SpendingSummaryController extends Controller
 
         $chartFrom = now()->subMonthsNoOverflow($months - 1)->startOfMonth();
 
-        $monthExpr = "DATE_FORMAT(created_at, '%Y-%m') as month";
+        $monthExpr = DB::connection()->getDriverName() === 'sqlite'
+            ? "strftime('%Y-%m', created_at) as month"
+            : "DATE_FORMAT(created_at, '%Y-%m') as month";
 
         $rawMonthly = $base()
             ->where('created_at', '>=', $chartFrom)
