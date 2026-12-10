@@ -30,30 +30,43 @@ export function ComponentName({ className, ...props }: Props) {
 
 ## Server vs Client Components
 
-Next.js App Router default: **every component is a Server Component** unless marked otherwise.
+Both apps authenticate with a bearer token kept in the browser (`lib/store/auth.ts`,
+`sessionStorage`), never on the server, so every `page.tsx` is a thin **server shell** with
+no server-side fetch — it renders one Client Component and nothing else:
 
 ```
-// Server Component (default — no directive needed)
-export default async function StudentsPage() {
-  const students = await studentApi.list(); // server-side fetch
-  return <StudentList students={students} />;
+// app/(kitchen)/students/page.tsx — the whole file
+import { StudentsScreen } from "./_components/students-screen";
+
+export default function StudentsPage() {
+  return <StudentsScreen />;
 }
 
-// Client Component — only when needed
+// app/(kitchen)/students/_components/students-screen.tsx
 "use client";
 
-export function SearchInput({ onSearch }: Props) {
-  const [query, setQuery] = useState("");
+export function StudentsScreen() {
+  const { data } = useStudents(); // TanStack Query, client-side
   // ...
 }
 ```
 
-Use `"use client"` **only** when the component needs:
-- `useState`, `useReducer`, `useEffect`, or other React hooks
-- Browser APIs (`window`, `document`, `localStorage`)
-- Event listeners or interactive UI
+`page.tsx` stays a Server Component only because Next requires one at that file; it does no
+server work. All real logic — data fetching, state, interaction — lives in the `_components/`
+screen Client Component underneath it. This is a deliberate exception to the usual Next.js App
+Router default (server-fetch-by-default), not a stylistic choice: don't add `await` or a data
+call to a `page.tsx` here, and don't treat this project as a counterexample to the general rule
+in a codebase whose auth token lives on the server instead.
 
-Push Client Components to leaf nodes. Layouts and page shells stay Server Components.
+Six `page.tsx` across both apps don't follow the shell shape, and don't need to — none is a
+counterexample to the token constraint above, they just don't have the problem it solves:
+- Three are a plain `redirect()` and nothing else: POS `app/page.tsx` and `app/(pos)/page.tsx`,
+  portal `app/page.tsx`.
+- Portal's `(public)/pre-register/page.tsx` is public and unauthenticated — no token to avoid —
+  so it's a real static Server Component with a `metadata` export.
+- Portal's `(auth)/activate/page.tsx` and `(auth)/reset-password/page.tsx` wrap their client form
+  in `<Suspense fallback={<Skeleton .../>}>`, needed because the form reads `useSearchParams()`,
+  not because of a server fetch.
 
 ---
 
@@ -89,16 +102,14 @@ app/
   (dashboard)/
     students/
       page.tsx          ← required
-      loading.tsx       ← skeleton UI while data loads
       error.tsx         ← error boundary UI
       [id]/
         page.tsx
-        loading.tsx
 ```
 
-- `page.tsx` — main page component (Server Component by default)
-- `loading.tsx` — shown by Next.js Suspense automatically; use skeleton components
+- `page.tsx` — main page component (a thin server shell; see Server vs Client Components)
 - `error.tsx` — must be a Client Component (`"use client"`); shows user-friendly error UI
+- `loading.tsx` is not used — see Error & Loading States below for why and what replaces it
 - Route groups `(auth)`, `(dashboard)` for layout variations without affecting the URL
 
 ---
@@ -226,25 +237,47 @@ import type { Student } from "@/types/student";
 
 ## Error & Loading States
 
-Every component that consumes async data must handle all three states:
+Every screen component (the Client Component under `_components/`, not `page.tsx`) handles
+loading, error and empty states itself, from TanStack Query's own flags — there is no
+`loading.tsx` convention here (see below) and no shared `ErrorMessage`/`EmptyState` component:
 
 ```typescript
 if (isLoading) return <StudentListSkeleton />;
-if (error) return <ErrorMessage message="Failed to load students." />;
-if (!students?.length) return <EmptyState message="No students found." />;
+if (error) return <p className="text-destructive">Failed to load students.</p>;
+if (!students?.length) return <p className="text-muted-foreground">No students found.</p>;
 
 return <StudentList students={students} />;
 ```
 
-- Skeleton components are preferred over spinners for list/table data
-- `ErrorMessage` and `EmptyState` are shared components from `components/ui/`
+- Skeleton components are preferred over spinners for list/table data; build the message
+  inline or as a small local component — don't import `ErrorMessage`/`EmptyState` from
+  `components/ui/`, which don't exist in either app
 - Never show raw error objects or stack traces to users
+- `error.tsx` / `global-error.tsx` (one per app) are the route-level crash boundary for an
+  unhandled exception, not the pattern above: they receive `{ error, retry }`, show a generic
+  "Something went wrong" screen, and `retry` re-renders the segment (Next 16.5's `retry` is the
+  primary recovery prop; `reset` still exists but is secondary)
+- `loading.tsx` is not used in either app: every `page.tsx` is a synchronous shell with no
+  server-side async work to suspend on, so a route-level loading boundary has nothing to catch.
+  Each screen's own `isLoading` branch above is what the user actually sees while data loads.
+- One unrelated exception exists and is fine: portal's `(auth)/activate/page.tsx` and
+  `(auth)/reset-password/page.tsx` wrap their form in `<Suspense fallback={<Skeleton .../>}>`
+  directly in `page.tsx`. That's not the `loading.tsx` convention above — it's a Suspense
+  boundary needed because the form reads `useSearchParams()`, and it's inline because only
+  these two pages need it.
 
 ---
 
 ## TypeScript Rules
 
-- **No `any`** — use `unknown` with type narrowing, or define the proper type
+- **No `any`**, with one narrow exception: a generic setter prop (`set<K extends keyof
+  Values>(key: K, value: ...) => void`) whose value type can't be related across two
+  independently generic-parameterized callers — `unknown` fails `tsc` here the same way a
+  concrete type does, because the real setter's parameter type isn't a supertype of `unknown`
+  under contravariant checking. Each of the 5 sites in `components/users/*-section.tsx` carries
+  a reasoned `eslint-disable @typescript-eslint/no-explicit-any` comment; don't reach for `any`
+  for any other reason, and don't copy the pattern without hitting the same specific
+  contravariance problem first.
 - All component props have explicit interfaces or inline types
 - All API response shapes have types in `types/{domain}.ts`
 - Use `type` for object shapes and unions; `interface` for extensible contracts
