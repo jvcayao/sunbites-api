@@ -30,30 +30,43 @@ export function ComponentName({ className, ...props }: Props) {
 
 ## Server vs Client Components
 
-Next.js App Router default: **every component is a Server Component** unless marked otherwise.
+Both apps authenticate with a bearer token kept in the browser (`lib/store/auth.ts`,
+`sessionStorage`), never on the server, so every `page.tsx` is a thin **server shell** with
+no server-side fetch — it renders one Client Component and nothing else:
 
 ```
-// Server Component (default — no directive needed)
-export default async function StudentsPage() {
-  const students = await studentApi.list(); // server-side fetch
-  return <StudentList students={students} />;
+// app/(kitchen)/students/page.tsx — the whole file
+import { StudentsScreen } from "./_components/students-screen";
+
+export default function StudentsPage() {
+  return <StudentsScreen />;
 }
 
-// Client Component — only when needed
+// app/(kitchen)/students/_components/students-screen.tsx
 "use client";
 
-export function SearchInput({ onSearch }: Props) {
-  const [query, setQuery] = useState("");
+export function StudentsScreen() {
+  const { data } = useStudents(); // TanStack Query, client-side
   // ...
 }
 ```
 
-Use `"use client"` **only** when the component needs:
-- `useState`, `useReducer`, `useEffect`, or other React hooks
-- Browser APIs (`window`, `document`, `localStorage`)
-- Event listeners or interactive UI
+`page.tsx` stays a Server Component only because Next requires one at that file; it does no
+server work. All real logic — data fetching, state, interaction — lives in the `_components/`
+screen Client Component underneath it. This is a deliberate exception to the usual Next.js App
+Router default (server-fetch-by-default), not a stylistic choice: don't add `await` or a data
+call to a `page.tsx` here, and don't treat this project as a counterexample to the general rule
+in a codebase whose auth token lives on the server instead.
 
-Push Client Components to leaf nodes. Layouts and page shells stay Server Components.
+Six `page.tsx` across both apps don't follow the shell shape, and don't need to — none is a
+counterexample to the token constraint above, they just don't have the problem it solves:
+- Three are a plain `redirect()` and nothing else: POS `app/page.tsx` and `app/(pos)/page.tsx`,
+  portal `app/page.tsx`.
+- Portal's `(public)/pre-register/page.tsx` is public and unauthenticated — no token to avoid —
+  so it's a real static Server Component with a `metadata` export.
+- Portal's `(auth)/activate/page.tsx` and `(auth)/reset-password/page.tsx` wrap their client form
+  in `<Suspense fallback={<Skeleton .../>}>`, needed because the form reads `useSearchParams()`,
+  not because of a server fetch.
 
 ---
 
