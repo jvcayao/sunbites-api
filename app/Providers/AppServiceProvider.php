@@ -35,9 +35,9 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Search macros on the query builder; Eloquent builders forward to them. `whereContainsLiteral`
-     * matches `$term` anywhere in `$column` with `%`, `_` and `!` taken literally (`ESCAPE '!'`
-     * behaves the same on MySQL and SQLite). `whereAnyContainsLiteral` groups it over several
-     * columns like `whereAny`. Column names are literals from code, never input.
+     * matches `$term` anywhere in `$column` with `%`, `_` and `!` taken literally (`ESCAPE '!'`).
+     * `whereAnyContainsLiteral` groups it over several columns like `whereAny`. Column names are
+     * literals from code, never input.
      */
     private function registerSearchMacros(): void
     {
