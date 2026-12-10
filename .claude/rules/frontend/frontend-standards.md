@@ -257,7 +257,14 @@ return <StudentList students={students} />;
 
 ## TypeScript Rules
 
-- **No `any`** — use `unknown` with type narrowing, or define the proper type
+- **No `any`**, with one narrow exception: a generic setter prop (`set<K extends keyof
+  Values>(key: K, value: ...) => void`) whose value type can't be related across two
+  independently generic-parameterized callers — `unknown` fails `tsc` here the same way a
+  concrete type does, because the real setter's parameter type isn't a supertype of `unknown`
+  under contravariant checking. Each of the 5 sites in `components/users/*-section.tsx` carries
+  a reasoned `eslint-disable @typescript-eslint/no-explicit-any` comment; don't reach for `any`
+  for any other reason, and don't copy the pattern without hitting the same specific
+  contravariance problem first.
 - All component props have explicit interfaces or inline types
 - All API response shapes have types in `types/{domain}.ts`
 - Use `type` for object shapes and unions; `interface` for extensible contracts
