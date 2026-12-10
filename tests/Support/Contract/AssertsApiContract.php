@@ -2,7 +2,6 @@
 
 namespace Tests\Support\Contract;
 
-use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
 /**
@@ -70,44 +69,18 @@ trait AssertsApiContract
         return env('CONTRACT_RECORD') === '1';
     }
 
-    protected function isRecordingDriverOverrides(): bool
-    {
-        return env('CONTRACT_DRIVER_OVERRIDE') === '1';
-    }
-
-    protected function contractDatabaseDriver(): string
-    {
-        return DB::connection()->getDriverName();
-    }
-
     /**
-     * The primary fixture is recorded on MySQL. A `.sqlite.json` override exists only where the
-     * SQLite shape differs (hazard H15) and is preferred when running on SQLite.
-     *
      * @param  array<string, mixed>  $actual
      */
     private function assertMatchesContractFixture(string $routeKey, string $variant, array $actual): void
     {
         $slug = $this->contractSlug($routeKey);
         $primaryPath = $this->contractFixturesDirectory()."/{$slug}@{$variant}.json";
-        $overridePath = $this->contractFixturesDirectory()."/{$slug}@{$variant}.sqlite.json";
-        $onSqlite = $this->contractDatabaseDriver() === 'sqlite';
 
         // Round-trip through JSON so that an empty object compares the same as it reads back.
         $comparableActual = json_decode(ShapeExtractor::encode($actual), true);
 
         if ($this->isRecordingContracts()) {
-            if ($onSqlite && $this->isRecordingDriverOverrides()) {
-                if ($this->readContractFixture($primaryPath) === $comparableActual) {
-                    $this->assertSame($this->readContractFixture($primaryPath), $comparableActual);
-
-                    return;
-                }
-
-                $this->writeContractFixture($overridePath, $actual);
-                $this->markTestIncomplete('recorded');
-            }
-
             $this->writeContractFixture($primaryPath, $actual);
             $this->markTestIncomplete('recorded');
         }
@@ -118,13 +91,11 @@ trait AssertsApiContract
             $this->markTestSkipped(self::FIXTURES_ABSENT_MESSAGE);
         }
 
-        $fixturePath = $onSqlite && is_file($overridePath) ? $overridePath : $primaryPath;
-
-        if (! is_file($fixturePath)) {
+        if (! is_file($primaryPath)) {
             $this->fail("No contract fixture for {$slug}@{$variant}; run with CONTRACT_RECORD=1 in the contract-freeze PR only.");
         }
 
-        $this->assertSame($this->readContractFixture($fixturePath), $comparableActual);
+        $this->assertSame($this->readContractFixture($primaryPath), $comparableActual);
     }
 
     private function readContractFixture(string $path): mixed

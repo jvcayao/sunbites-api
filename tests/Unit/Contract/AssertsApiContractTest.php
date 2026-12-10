@@ -21,10 +21,6 @@ class AssertsApiContractTest extends TestCase
 
     private bool $recording = false;
 
-    private bool $recordingOverrides = false;
-
-    private string $driver = 'mysql';
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -54,16 +50,6 @@ class AssertsApiContractTest extends TestCase
     protected function isRecordingContracts(): bool
     {
         return $this->recording;
-    }
-
-    protected function isRecordingDriverOverrides(): bool
-    {
-        return $this->recordingOverrides;
-    }
-
-    protected function contractDatabaseDriver(): string
-    {
-        return $this->driver;
     }
 
     public function test_slug_replaces_separators_and_keeps_route_parameter_braces(): void
@@ -140,35 +126,6 @@ class AssertsApiContractTest extends TestCase
         }
 
         $this->fail('Expected the contract assertion to skip when the fixtures directory is absent.');
-    }
-
-    public function test_sqlite_override_is_written_only_when_the_shape_differs(): void
-    {
-        $this->recording = true;
-        $this->recordJson(['sum' => '10.00', 'count' => 1]);
-        $this->driver = 'sqlite';
-        $this->recordingOverrides = true;
-
-        $this->assertContract($this->jsonResponse(['sum' => '12.00', 'count' => 2]), 'GET api/v1/students/{student}');
-        $this->assertFileDoesNotExist($this->fixturesDirectory.'/get__api_v1_students_{student}@ok.sqlite.json');
-
-        $this->recordJson(['sum' => 10.0, 'count' => 1]);
-        $this->assertFileExists($this->fixturesDirectory.'/get__api_v1_students_{student}@ok.sqlite.json');
-    }
-
-    public function test_sqlite_run_prefers_the_override_fixture(): void
-    {
-        $this->recording = true;
-        $this->recordJson(['sum' => '10.00']);
-        $this->driver = 'sqlite';
-        $this->recordingOverrides = true;
-        $this->recordJson(['sum' => 10.5]);
-        $this->recording = false;
-        $this->recordingOverrides = false;
-
-        $this->assertContract($this->jsonResponse(['sum' => 3]), 'GET api/v1/students/{student}');
-
-        $this->addToAssertionCount(1);
     }
 
     public function test_file_contract_replaces_digits_in_the_disposition(): void
