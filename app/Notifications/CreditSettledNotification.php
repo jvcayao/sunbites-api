@@ -20,11 +20,7 @@ class CreditSettledNotification extends Notification implements ShouldBroadcast,
         public readonly float $amount,
         public readonly float $outstandingBalance,
         public readonly bool $wasWaived = false,
-    ) {
-        // See CreditChargedNotification: Queueable already declares $afterCommit, so it must
-        // be assigned here rather than redeclared as a property.
-        $this->afterCommit = true;
-    }
+    ) {}
 
     /** @return array<int, string> */
     public function via(object $notifiable): array
