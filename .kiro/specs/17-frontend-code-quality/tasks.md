@@ -319,7 +319,7 @@ Unless a sub-task names one app, it runs in both: POS first, then portal, one co
     - _Requirements: 14.4_
   - [x] 9.4 FB-04.n: each refresh gap the user approved from Appendix B §B.5, one commit each, same test pattern as 9.3. Nothing to do — checked 2026-12-05: B.5 has only ever had the one row (the detail-page wallet top-up), already approved and shipped as FB-03 (task 9.3). Tasks 6.3/6.4 found no other refresh gaps to add to the register.
     - _Requirements: 14.5_
-  - [ ] 9.5 F-4+: each frontend/backend mismatch the user approved from Appendix B, one commit each; failing test first with fixture-shaped data
+  - [x] 9.5 F-4+: each frontend/backend mismatch the user approved from Appendix B, one commit each; failing test first with fixture-shaped data. Done 2026-12-10: every approved row (F-10 through F-59, F-9/F-12/F-6/F-7/F-8/F-13 correctly left out per Appendix B.0's "Either"/"Backend" dispositions, F-42 withdrawn) is shipped on both branches — POS HEAD `661879e`, portal HEAD `1b06216` at time of this check. Appendix B's "Shipped in 9.5" annotations on each row already carry the per-item commit SHAs; not duplicated here. F-59 (found by 9.6's own faked-clock sweep) is also shipped, ahead of 9.6 being ticked below.
     - _Requirements: 2.8, 14.7_
   - [ ] 9.6 **Final checkpoint, no commit.** In each repo: the full suite 3 consecutive runs, `TZ=UTC npx jest --ci` and the faked-clock sweep (design §22). Report every commit and every smoke step (design §5.4, §20.1 and tasks 9.1–9.5). The user pushes each branch once and opens one PR per app to `staging`.
     - `TZ=UTC npx jest --ci` passes and the faked-clock sweep adds no failure (design §22).
