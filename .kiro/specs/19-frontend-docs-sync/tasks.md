@@ -12,7 +12,7 @@ Ground rules for this spec:
   "Execution model" note (not spec 17's two-session relay), one commit per app, nothing pushed.
 - Task 7 depends on tasks 5 and 6 being committed first, so its text describes a completed fact.
 
-- [ ] 1. `frontend-standards.md`: replace the Server vs Client Components section (Requirement 1)
+- [x] 1. `frontend-standards.md`: replace the Server vs Client Components section (Requirement 1)
   - Get the user's approval of design.md's proposed replacement text (or their edited version)
     before writing it.
   - Replace the section in `.claude/rules/frontend/frontend-standards.md` with the approved text.
@@ -21,7 +21,7 @@ Ground rules for this spec:
   - Commit `docs(frontend-standards): show the real server-shell pattern (spec 19)`.
   - _Requirements: 1.1, 1.2, 1.3_
 
-- [ ] 2. `frontend-standards.md`: add the `any` exception to the TypeScript Rules section (Requirement 3)
+- [x] 2. `frontend-standards.md`: add the `any` exception to the TypeScript Rules section (Requirement 3)
   - Get the user's approval of the proposed replacement bullet.
   - Replace the "No `any`" bullet in the TypeScript Rules section with the approved text; leave
     the other four bullets in that section untouched.
@@ -30,7 +30,7 @@ Ground rules for this spec:
   - Commit `docs(frontend-standards): document the generic-setter any exception (spec 19)`.
   - _Requirements: 3.1, 3.2_
 
-- [ ] 3. `testing.md`: add the Refactor Gates subsection and fix the Coverage Threshold example (Requirement 4)
+- [x] 3. `testing.md`: add the Refactor Gates subsection and fix the Coverage Threshold example (Requirement 4)
   - Get the user's approval of the proposed new subsection and the replacement Coverage
     Threshold text.
   - Insert the new "Refactor Gates" subsection immediately before "Coverage Threshold" in
@@ -44,7 +44,7 @@ Ground rules for this spec:
   - Commit `docs(testing): add spec 17's mandatory frontend refactor gates (spec 19)`.
   - _Requirements: 4.1, 4.2, 4.3, 4.4_
 
-- [ ] 4. `tech.md`: fix the Stack table's frontend versions and resolve D1 (Requirement 5)
+- [x] 4. `tech.md`: fix the Stack table's frontend versions and resolve D1 (Requirement 5)
   - Get the user's approval of the proposed Stack table rows, the D1 replacement row, and the
     updated provenance line (the "as of 2026-11-07" sentence and its commit list).
   - Apply the three approved edits to `.kiro/steering/tech.md`. **This is a steering file: the
@@ -138,7 +138,7 @@ Ground rules for this spec:
   - Commit `chore(app): remove vestigial loading.tsx file` on `bump-latest-upgrade-portal`.
   - _Requirements: 6.1, 6.2, 6.3, 6.4_
 
-- [ ] 7. `frontend-standards.md`: replace the Error & Loading States section, and the `loading.tsx` line in Page & Route Structure (Requirement 2)
+- [x] 7. `frontend-standards.md`: replace the Error & Loading States section, and the `loading.tsx` line in Page & Route Structure (Requirement 2)
   - Depends on tasks 5 and 6 being committed. Confirm both apps' `loading.tsx` files are gone
     (not just that this plan says so) before writing text that asserts it.
   - Get the user's approval of the proposed replacement text for Error & Loading States, and a
