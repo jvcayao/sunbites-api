@@ -16,8 +16,8 @@ use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
- * Read counts and recipients come from the notifications' JSON `announcement_id`, which MySQL
- * and SQLite extract differently, so the values are pinned here (Spec 16 T-9 follow-up).
+ * Read counts and recipients come from the notifications' JSON `announcement_id`, so the
+ * values are pinned here (Spec 16 T-9 follow-up).
  */
 class AnnouncementReadCountTest extends TestCase
 {
