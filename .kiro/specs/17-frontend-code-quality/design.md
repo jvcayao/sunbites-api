@@ -482,12 +482,21 @@ git status --short -- app routes bootstrap config database/migrations composer.l
 #### 4.10.2 Contract suite
 
 ```bash
-cd ~/sunbites-api && docker compose exec -T -u sail -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: laravel.test php vendor/bin/phpunit tests/Feature/Contract --no-progress
+cd ~/sunbites-api && vendor/bin/sail artisan test --compact tests/Feature/Contract
 ```
 
-It calls every API route on the latest code and fails if a fixture no longer describes the response. On 2026-11-08: `OK (484 tests, 1013 assertions)` in 45 seconds.
-- `docker compose exec` is used instead of `vendor/bin/sail` because Sail can't pass the two `-e` overrides.
-- SQLite in memory can't disturb the shared MySQL test schema, so it's safe while another session runs the MySQL gate.
+It calls every API route on the latest code and fails if a fixture no longer describes the response. On 2026-12-10 (post Spec 18, MySQL-only): `484 tests, 1013 assertions` passed in ~44 seconds.
+- **Corrected 2026-12-10 (Spec 18):** this used to run on SQLite-in-memory
+  (`docker compose exec -T -u sail -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: laravel.test php
+  vendor/bin/phpunit tests/Feature/Contract --no-progress`) specifically so it could run
+  concurrently with another session's MySQL gate without colliding. Spec 18 removed SQLite from
+  local testing entirely — `AnalyticsController` and `SpendingSummaryController` (the two routes
+  this suite's fixtures cover) no longer have SQLite-compatible SQL, so that command now fails with
+  `500`s. This suite now runs against the same shared Sail MySQL `testing` schema as the full suite,
+  which means the same existing constraint applies here too (see next bullet).
+- **Never run this at the same time as another session's MySQL gate or this same command** —
+  `RefreshDatabase` in one wipes the other's tables, exactly like the full suite. If another session
+  reports it is running backend tests, wait.
 - It never writes fixtures. Only `CONTRACT_RECORD=1` does, and that is never used in this spec.
 - **A failure means the fixtures are no longer evidence:** stop and report.
 

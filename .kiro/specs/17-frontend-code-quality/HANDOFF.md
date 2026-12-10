@@ -124,7 +124,7 @@ Design §4.10.3 has the two commands, one for staff routes and one for parent ro
 
 **Never:**
 - edit `~/sunbites-api`, including ticking `tasks.md`. The spec owner ticks boxes and edits spec docs
-- run any backend command except these read-only ones the spec names: `vendor/bin/sail artisan --version` (§2), `route:list` (design §4.10.4), design §4.10.3's rolled-back direct calls (GET routes only), and the contract suite on SQLite in memory (design §4.10.2) when §2 tells you to. Never `php artisan test`, migrations or any other Artisan command, and never the MySQL suite: the test database is shared with other sessions
+- run any backend command except these read-only ones the spec names: `vendor/bin/sail artisan --version` (§2), `route:list` (design §4.10.4), design §4.10.3's rolled-back direct calls (GET routes only), and the contract suite (design §4.10.2) when §2 tells you to. **Corrected 2026-12-10 (Spec 18): the contract suite now runs on the same shared MySQL `testing` schema as the full suite, not SQLite-in-memory** — check with the user or other sessions that nothing else is running backend tests before running it, exactly like the full suite. Never `php artisan test`, migrations, or any other Artisan command beyond what's named here
 - run `pkill` or `killall`, which could stop the user's dev servers or another session's. Start a server, keep its PID, and stop only that PID
 - use `git stash`, including to get at old code. Use `git worktree`
 - edit `components/ui/*` in Track A (H20), or import across repos (H16)
@@ -380,7 +380,7 @@ Next step per §6: <id> (waiting for "proceed")
 ## 12. Spec-owner notes
 
 - **Review each commit:** read the diff, re-run the gates while the implementer waits, tick `tasks.md`, and reply. Check `git diff <path>` and use a pathspec commit for spec docs (design §16).
-- **When the implementer reports backend commits:** follow design §4.10.5. Read each listed commit, call the affected endpoints directly (§4.10.3), update the design and Appendix B, ask the user about any visible effect, then tell the implementer to continue. The contract suite uses SQLite in memory, so it's safe while another session runs the MySQL gate.
+- **When the implementer reports backend commits:** follow design §4.10.5. Read each listed commit, call the affected endpoints directly (§4.10.3), update the design and Appendix B, ask the user about any visible effect, then tell the implementer to continue. **Corrected 2026-12-10 (Spec 18):** the contract suite now runs on the shared MySQL `testing` schema, not SQLite-in-memory — confirm no other session is running backend tests before running it.
 - **After Spec 16 merges:** the branch name in the `Backend:` line changes. That's expected; read the commits it brings like any other backend change (design §4.10.5).
 - **No backend snapshot and no script files live in this repo** (user, 2026-11-08; API-only rule). The backend is checked directly, and the verified scripts are in design Appendix C.
 - **F-16 ships in PR 2,** task 2.6 (user, 2026-11-08: "one PR"). The trial fix `81c204e` (design §5.6) was never pushed and isn't shipped, so 2.6 must be a new, test-first commit, not a cherry-pick of it. **After task 4.3:** update Appendix B, and get the user's decision on any new F-item before task 4.4. **Before PR 4 starts:** get decisions on F-9 to F-15 and F-17. F-6 to F-8 need backend work, so they're the user's call to raise separately.
