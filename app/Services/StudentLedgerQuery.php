@@ -47,9 +47,8 @@ class StudentLedgerQuery
     }
 
     /**
-     * `ABS(amount) / 100.0` — bavix stores minor units and signs withdrawals negative.
-     * The `.0` is mandatory: tests run on SQLite, which performs integer division, so
-     * `2550 / 100` would silently yield 25 and destroy the centavos.
+     * `ABS(amount) / 100.0` — bavix stores minor units and signs withdrawals negative. The
+     * explicit `.0` keeps this a float division regardless of driver.
      *
      * Joins `wallet_topup_voids` twice: `original_void` identifies a deposit that has
      * since been voided (drives the `voided` flag), `refund_void` identifies the
