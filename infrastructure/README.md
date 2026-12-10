@@ -2,7 +2,7 @@
 
 > **Cloud CLI warning:** with one environment, the CLI treats any environment name it cannot match as `main`. Always type `main`. A command naming another environment still acts on production.
 >
-> **2026-11-07:** the staging environment was removed from Laravel Cloud. The `staging` branch stays and runs tests only. Merging to `main` does not deploy: production deploys only through the Deploy to Production workflow. CI runs on MySQL 8.4, not SQLite.
+> **2026-11-07:** the staging environment was removed from Laravel Cloud. The `staging` branch stays and runs tests only. Merging to `main` does not deploy: production deploys only through the Deploy to Production workflow. CI runs on MySQL 8.4.
 
 Laravel API backend deployed to **Laravel Cloud** with one environment.
 

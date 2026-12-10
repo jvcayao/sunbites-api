@@ -2,7 +2,7 @@
 
 > **Cloud CLI warning:** with one environment, the CLI treats any environment name it cannot match as `main`. Always type `main`. A command naming another environment still acts on production.
 >
-> **2026-11-07:** the staging environment was removed from Laravel Cloud. The `staging` branch stays and runs tests only. Merging to `main` does not deploy: production deploys only through the Deploy to Production workflow. CI runs on MySQL 8.4, not SQLite.
+> **2026-11-07:** the staging environment was removed from Laravel Cloud. The `staging` branch stays and runs tests only. Merging to `main` does not deploy: production deploys only through the Deploy to Production workflow. CI runs on MySQL 8.4.
 
 Three workflows, all in [`.github/workflows/`](../.github/workflows/):
 
@@ -12,7 +12,7 @@ Three workflows, all in [`.github/workflows/`](../.github/workflows/):
 | Staging Tests | `staging.yml` | Push to `staging` | Runs the same test job. Tests only — there is nothing to deploy to |
 | Deploy to Production | `production.yml` | Manual (`workflow_dispatch`) | Validates the confirmation input, runs the same test job, then deploys |
 
-All three run the identical `test` job (MySQL 8.4 service container, PHP 8.5, `./vendor/bin/pint --test`, then `vendor/bin/phpunit` directly against MySQL — never `php artisan test`, which would clear the `DB_*` env vars and silently fall back to SQLite). `production.yml`'s `test` job additionally needs the `validate` job to pass first.
+All three run the identical `test` job (MySQL 8.4 service container, PHP 8.5, `./vendor/bin/pint --test`, then `vendor/bin/phpunit` directly against MySQL — never `php artisan test`, which would clear the `DB_*` env vars and silently switch away from the pinned MySQL config). `production.yml`'s `test` job additionally needs the `validate` job to pass first.
 
 ---
 

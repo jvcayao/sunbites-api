@@ -49,7 +49,7 @@ jobs:
         run: ./vendor/bin/pint --test
 
       # Call PHPUnit directly: `php artisan test` (Collision) clears variables
-      # named in .env, which would silently switch the run back to SQLite.
+      # named in .env, which would silently switch the run away from the pinned MySQL config.
       - name: Run tests on MySQL
         run: vendor/bin/phpunit
         env:

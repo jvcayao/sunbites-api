@@ -16,7 +16,7 @@ Versions below are the **installed** versions (`composer.lock`, each frontend's 
 | Parent portal frontend | Next.js (App Router) | 16.5.0 |
 | React | React | 19.3.1 |
 | Database (local) | MySQL via Sail | 8.4 |
-| Database (CI tests) | MySQL 8.4 | Every GitHub Actions workflow's `test` job runs on a throwaway MySQL 8.4 service container (Spec 16 T-24). SQLite is for local runs only |
+| Database (CI tests) | MySQL 8.4 | Every GitHub Actions workflow's `test` job runs on a throwaway MySQL 8.4 service container (Spec 16 T-24). Local tests also run on MySQL only — `phpunit.xml` pins the connection (Spec 18) |
 | Container / local dev | Laravel Sail | 1.69 |
 | Hosting | Laravel Cloud | One environment, `main`, deployed only through `production.yml` (the staging environment was removed on 2026-11-07) |
 
@@ -157,11 +157,10 @@ Frontend: `components/providers/echo-provider.tsx` (Client Component) in both ap
 ### Testing (backend)
 - `RefreshDatabase` on every Feature test; `actingAs($user, 'sanctum')` / `actingAs($parent, 'parents')`
 - Never mock Eloquent or the database layer
-- Tests must pass on **both** MySQL (production engine) and SQLite. CI runs MySQL on every PR (`ci.yml`), and SQLite is checked locally. Driver-specific SQL needs a SQLite branch (see `AnalyticsController::isSqlite()`, `SpendingSummaryController`)
+- Tests run on **MySQL only**, locally and in CI — `phpunit.xml` pins `DB_CONNECTION`/`DB_HOST`/`DB_PORT`/`DB_USERNAME`/`DB_PASSWORD`, so a local `.env.testing` cannot select another driver (Spec 18, 2026-12-10). SQLite is not used anywhere in this repo's testing; `AnalyticsController` and `SpendingSummaryController` each have one SQL path, MySQL-only
 - **API contract tests** (Spec 16): `tests/Feature/Contract/` (one class per controller, plus `RouteCoverageTest` and `RoleAuthorizationMatrixTest`), and the harness in `tests/Support/Contract/`. They compare every API route's status and JSON shape with fixtures in `tests/Fixtures/contracts/`. Those fixtures are **gitignored and local only**, so fixture comparisons are skipped in CI and run only locally (design §4.1.7 of Spec 16)
-- The MySQL gate uses Sail's shared `testing` schema. Never run two MySQL test runs at once (for example from two Claude sessions): `RefreshDatabase` in one wipes the other's tables
-- `vendor/bin/sail artisan test` runs **SQLite** locally: Collision clears the `.env` variables, so the gitignored local `.env.testing` (`DB_CONNECTION=sqlite`) wins and the gitignored `testing` file in the repo root is used
-- Explicit MySQL and SQLite gates (call `vendor/bin/phpunit` directly; MySQL uses Sail's `testing` schema): see `.kiro/specs/16-backend-code-quality/design.md` §11.1
+- The MySQL gate uses Sail's shared `testing` schema. Never run two MySQL test runs at once (for example from two Claude sessions, or Spec 17's contract-check step and a full-suite run together): `RefreshDatabase` in one wipes the other's tables
+- `vendor/bin/sail artisan test` (or `vendor/bin/sail bin phpunit`) is sufficient on its own now — there is no separate MySQL/SQLite gate distinction. See `.kiro/specs/18-mysql-only-local-testing/design.md` for the removal.
 
 ### Testing (frontend)
 - Import from `__tests__/test-utils.tsx`; role/label queries first; MSW at the network boundary
@@ -202,7 +201,7 @@ CI and deploy (GitHub Actions):
 | D2 | *(Resolved 2026-10-31 by Spec 16 T-17, `d39d720`.)* Fortify and its unused web routes were removed. Staff password reset stays in `Kitchen\AuthController` | `route:list --only-vendor` |
 | D3 | *(Resolved 2026-10-31 by Spec 16 T-17, `d39d720`.)* The top-level `/broadcasting/auth` route is gone; only the two scoped API routes remain | `route:list --only-vendor` |
 | D4 | *(Resolved 2026-10-31 by Spec 16 T-17, `d39d720`.)* `binafy/laravel-cart` was removed | `composer.json` |
-| D5 | *(CI resolved 2026-11-07 by Spec 16 T-24: every workflow tests on MySQL 8.4.)* Still SQLite only: local `vendor/bin/sail artisan test` (Collision loads the gitignored `.env.testing`) | `.env.testing` (local, gitignored) |
+| D5 | *(Resolved 2026-12-10 by Spec 18: `phpunit.xml` now pins `DB_CONNECTION=mysql`; SQLite is no longer used anywhere in local or CI testing, and config/scaffolding defaults (`config/database.php`, `config/queue.php`, `.env.example`, `composer.json`) were switched to MySQL.)* | `phpunit.xml`, `config/database.php` |
 | D6 | *(Resolved by Spec 16 T-15, `4784e9d`, `cfe8e13` and T-22, `1a8ae94`.)* `name` is `sunbites/api`, `ci:check` runs only the tests, and the repository is API-only: no `package.json`, no Node dependency and no `dev` script | `composer.json` |
 | D7 | *(The API's staging environment was removed on 2026-11-07; this affects only frontend staging sites, which belong to Spec 17.)* POS staging domain is `staging-pos.sunbites.com.ph` in the POS docs, but the API CORS allow-list hard-codes `pos-staging.sunbites.com.ph`. Staging POS works only if `CORS_ALLOWED_ORIGINS` covers it; the deployed env was not checked | `config/cors.php`, `~/sunbites-pos/infrastructure/README.md` |
 | D8 | `payment_reminder_days` is seeded as a system configuration but is not read anywhere in `app/` | `database/seeders`, grep of `app/` |
