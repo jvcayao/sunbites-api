@@ -6,15 +6,15 @@ inclusion: always
 
 ## Stack
 
-Versions below are the **installed** versions (`composer.lock`, each frontend's `package.json`, `compose.yaml`) as of 2026-11-07 (after the `composer upgrade` in commit `53d4e19` and the Spec 16 T-17 removals in `d39d720`; earlier updates: `336a826`, `ba2b420`/`2de27ac`, `5b5d5e3`, `880d4c0`).
+Versions below are the **installed** versions (`composer.lock`, each frontend's `package.json`, `compose.yaml`) as of 2026-12-10 (backend: after the `composer upgrade` in commit `53d4e19` and the Spec 16 T-17 removals in `d39d720`; earlier backend updates: `336a826`, `ba2b420`/`2de27ac`, `5b5d5e3`, `880d4c0`; frontend: confirmed directly against each app's `package.json` on its `bump-latest-upgrade-*` branch — POS HEAD `ee2872b`, portal HEAD `75a2894`).
 
 | Layer | Technology | Version |
 |---|---|---|
 | API backend | Laravel | 13.40 |
 | PHP | PHP | 8.5 (`composer.json` constraint `^8.3`) |
-| POS & admin frontend | Next.js (App Router) | 16.2.6 |
-| Parent portal frontend | Next.js (App Router) | 16.2.6 |
-| React | React | 19.2 |
+| POS & admin frontend | Next.js (App Router) | 16.5.0 |
+| Parent portal frontend | Next.js (App Router) | 16.5.0 |
+| React | React | 19.3.1 |
 | Database (local) | MySQL via Sail | 8.4 |
 | Database (CI tests) | MySQL 8.4 | Every GitHub Actions workflow's `test` job runs on a throwaway MySQL 8.4 service container (Spec 16 T-24). SQLite is for local runs only |
 | Container / local dev | Laravel Sail | 1.69 |
@@ -198,7 +198,7 @@ CI and deploy (GitHub Actions):
 
 | # | Discrepancy | Evidence |
 |---|---|---|
-| D1 | POS staff token **is persisted** to `sessionStorage`; the code comment says it is kept in-memory only. Portal parent token is also in `sessionStorage` (intended). | `~/sunbites-pos/lib/store/auth.ts` `partialize` includes `token` |
+| D1 | *(Resolved by spec 17 FB-01, POS `0c4c0de`, accepted 2026-12-05.)* POS staff token **is** persisted to `sessionStorage`, and the docblock in `lib/store/auth.ts` now says so instead of claiming in-memory-only. Portal parent token is also in `sessionStorage` (intended, unchanged). | `~/sunbites-pos/lib/store/auth.ts` |
 | D2 | *(Resolved 2026-10-31 by Spec 16 T-17, `d39d720`.)* Fortify and its unused web routes were removed. Staff password reset stays in `Kitchen\AuthController` | `route:list --only-vendor` |
 | D3 | *(Resolved 2026-10-31 by Spec 16 T-17, `d39d720`.)* The top-level `/broadcasting/auth` route is gone; only the two scoped API routes remain | `route:list --only-vendor` |
 | D4 | *(Resolved 2026-10-31 by Spec 16 T-17, `d39d720`.)* `binafy/laravel-cart` was removed | `composer.json` |
