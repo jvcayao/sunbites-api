@@ -83,8 +83,8 @@ class InventoryStockServiceTest extends TestCase
 
         $locks = array_values(array_filter($queries, fn (array $query): bool => str_starts_with($query['sql'], 'select * from inventory_items where id in')));
         $this->assertCount(1, $locks);
-        $this->assertMatchesRegularExpression('/^select \* from inventory_items where id in \(\?, \?\)( and inventory_items\.branch_id = \?)? order by id asc( for update)?$/', $locks[0]['sql']);
-        $this->assertSame($this->expectsLockClause(), str_ends_with($locks[0]['sql'], ' for update'));
+        $this->assertMatchesRegularExpression('/^select \* from inventory_items where id in \(\?, \?\)( and inventory_items\.branch_id = \?)? order by id asc for update$/', $locks[0]['sql']);
+        $this->assertTrue(str_ends_with($locks[0]['sql'], ' for update'));
         $this->assertSame(['12.00', '12.00'], [$rice->fresh()->quantity, $eggs->fresh()->quantity]);
     }
 
@@ -98,7 +98,7 @@ class InventoryStockServiceTest extends TestCase
         $locks = array_values(array_filter($queries, fn (array $query): bool => str_starts_with($query['sql'], 'select * from inventory_items where inventory_items.id = ?')));
         $this->assertCount(1, $locks);
         $this->assertGreaterThan($outerLevel, $locks[0]['level']);
-        $this->assertSame($this->expectsLockClause(), str_ends_with($locks[0]['sql'], ' for update'));
+        $this->assertTrue(str_ends_with($locks[0]['sql'], ' for update'));
         $this->assertSame('15.00', $flour->fresh()->quantity);
     }
 
@@ -242,14 +242,6 @@ class InventoryStockServiceTest extends TestCase
         $callback();
 
         return $queries;
-    }
-
-    /**
-     * SQLite has no row locks, so its grammar compiles `lockForUpdate()` to nothing.
-     */
-    private function expectsLockClause(): bool
-    {
-        return DB::getDriverName() !== 'sqlite';
     }
 
     private function menuItemUsing(InventoryItem $inventoryItem, int $quantityUsed): PosMenuItem

@@ -97,7 +97,7 @@ class StudentLedgerTest extends TestCase
 
         $response->assertOk();
 
-        $this->assertSame(25.5, $response->json('data.0.amount'), 'SQLite integer division would truncate this to 25.');
+        $this->assertSame(25.5, $response->json('data.0.amount'), 'Integer division would truncate this to 25; the divisor must stay a float.');
     }
 
     public function test_withdrawal_amounts_are_returned_positive_with_a_debit_direction(): void

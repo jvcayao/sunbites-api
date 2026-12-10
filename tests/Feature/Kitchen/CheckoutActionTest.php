@@ -148,9 +148,8 @@ class CheckoutActionTest extends TestCase
 
         $locks = array_values(array_filter($queries, fn (array $query): bool => str_starts_with($query['sql'], 'select * from inventory_items where id in')));
         $this->assertCount(1, $locks);
-        $this->assertMatchesRegularExpression('/^select \* from inventory_items where id in \(\?, \?\) order by id asc( for update)?$/', $locks[0]['sql']);
+        $this->assertSame('select * from inventory_items where id in (?, ?) order by id asc for update', $locks[0]['sql']);
         $this->assertGreaterThan($outerLevel, $locks[0]['level']);
-        $this->assertSame(DB::getDriverName() !== 'sqlite', str_ends_with($locks[0]['sql'], ' for update'));
     }
 
     public function test_second_checkout_at_the_stock_boundary_returns_422_and_stock_stays_at_zero(): void
@@ -352,7 +351,6 @@ class CheckoutActionTest extends TestCase
 
     /**
      * Each query run by the callback, with identifier quotes removed and the transaction depth.
-     * SQLite compiles `lockForUpdate()` to nothing, so only MySQL shows `for update`.
      *
      * @return list<array{sql: string, level: int}>
      */
