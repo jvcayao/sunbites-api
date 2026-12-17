@@ -7,10 +7,10 @@ use App\Models\Student;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
-use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 
-class CreditSettledNotification extends Notification implements ShouldBroadcast, ShouldQueue
+class CreditSettledNotification extends Notification implements ShouldBroadcast, ShouldQueueAfterCommit
 {
     use Queueable;
 
@@ -20,11 +20,7 @@ class CreditSettledNotification extends Notification implements ShouldBroadcast,
         public readonly float $amount,
         public readonly float $outstandingBalance,
         public readonly bool $wasWaived = false,
-    ) {
-        // See CreditChargedNotification: Queueable already declares $afterCommit, so it must
-        // be assigned here rather than redeclared as a property.
-        $this->afterCommit = true;
-    }
+    ) {}
 
     /** @return array<int, string> */
     public function via(object $notifiable): array
