@@ -21,6 +21,7 @@ class ShowDailySummaryRequest extends FormRequest
     {
         return [
             'date' => ['nullable', 'date'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];
     }
 }

@@ -258,4 +258,44 @@ class AnnouncementTest extends TestCase
     {
         $this->getJson('/api/v1/announcements')->assertUnauthorized();
     }
+
+    public function test_recipients_list_paginates_at_twenty_five_per_page_by_default(): void
+    {
+        $recipientIds = [$this->parent->id];
+        for ($i = 0; $i < 29; $i++) {
+            $extraStudent = Student::factory()->subscription()->create(['branch_id' => $this->branch->id]);
+            $extraParent = ParentUser::factory()->create();
+            $extraParent->students()->attach($extraStudent->id, [
+                'linked_at' => now(),
+                'linked_by' => $this->admin->id,
+                'wallet_alert_threshold' => 0,
+            ]);
+            $recipientIds[] = $extraParent->id;
+        }
+
+        $response = $this->asAdmin()->postJson('/api/v1/announcements', [
+            'message' => 'Large announcement.',
+            'recipient_type' => 'parents',
+            'recipient_ids' => $recipientIds,
+        ]);
+
+        $announcementId = $response->json('id');
+
+        $showResponse = $this->asAdmin()->getJson("/api/v1/announcements/{$announcementId}");
+
+        $showResponse->assertOk();
+        $this->assertCount(25, $showResponse->json('data.recipients.data'));
+        $this->assertSame(30, $showResponse->json('data.recipients.meta.total'));
+        $this->assertSame(2, $showResponse->json('data.recipients.meta.last_page'));
+    }
+
+    public function test_announcement_index_pagination_is_unaffected_by_recipients_pagination(): void
+    {
+        Notification::fake();
+
+        $response = $this->asAdmin()->getJson('/api/v1/announcements');
+
+        $response->assertOk();
+        $this->assertSame(15, $response->json('meta.per_page'));
+    }
 }

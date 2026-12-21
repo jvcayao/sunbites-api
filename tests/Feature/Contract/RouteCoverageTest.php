@@ -9,10 +9,11 @@ class RouteCoverageTest extends ContractTestCase
 {
     /**
      * The application's API routes on 2026-09-26 (`route:list --path=api --except-vendor`).
-     * Spec 16 B-04 removes the two unused portal pre-registration routes (163). Any other
+     * Spec 16 B-04 removes the two unused portal pre-registration routes (163). Spec 20
+     * Requirement 12 deliberately adds `GET /references/inventory/options` (164). Any other
      * change to this number is an added or removed endpoint, which must be deliberate.
      */
-    private const int EXPECTED_API_ROUTE_COUNT = 163;
+    private const int EXPECTED_API_ROUTE_COUNT = 164;
 
     /**
      * Coverage reads only route definitions and fixture files, so no scenario is built.

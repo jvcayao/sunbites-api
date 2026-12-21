@@ -6,6 +6,8 @@ use App\Enums\InventoryLogType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Kitchen\AdjustInventoryRequest;
 use App\Http\Requests\Kitchen\ListInventoryHistoryRequest;
+use App\Http\Requests\Kitchen\ListInventoryLogsRequest;
+use App\Http\Requests\Kitchen\ListInventoryRequest;
 use App\Http\Requests\Kitchen\StoreInventoryItemRequest;
 use App\Http\Requests\Kitchen\UpdateInventoryItemRequest;
 use App\Http\Resources\InventoryItemResource;
@@ -20,27 +22,54 @@ class InventoryController extends Controller
 {
     public function __construct(private readonly InventoryStockService $stock) {}
 
-    public function index(): JsonResponse
+    public function index(ListInventoryRequest $request): JsonResponse
     {
         $items = InventoryItem::active()
             ->with('menuItems')
             ->orderBy('name')
-            ->get();
+            ->paginate($request->validated('per_page') ?? 25);
 
-        return response()->json(InventoryItemResource::collection($items));
+        return response()->json([
+            'data' => InventoryItemResource::collection($items->items()),
+            'meta' => $this->paginationMeta($items),
+        ]);
     }
 
     /**
-     * The management list: every item of the branch, archived ones included.
+     * The management list: every item of the branch, archived ones included by default.
+     * Pass `is_archived=0`/`is_archived=1` to filter to only non-archived/archived items.
      */
-    public function indexForManagement(): JsonResponse
+    public function indexForManagement(ListInventoryRequest $request): JsonResponse
     {
+        $validated = $request->validated();
+
         $items = InventoryItem::query()
             ->with('menuItems')
+            ->when(
+                isset($validated['is_archived']),
+                fn ($q) => $q->where('is_archived', $validated['is_archived']),
+            )
             ->orderBy('name')
-            ->get();
+            ->paginate($validated['per_page'] ?? 25);
 
-        return response()->json(InventoryItemResource::collection($items));
+        return response()->json([
+            'data' => InventoryItemResource::collection($items->items()),
+            'meta' => $this->paginationMeta($items),
+        ]);
+    }
+
+    /**
+     * The complete, unpaginated inventory list for the active branch — same scope as
+     * `indexForManagement` (archived items included) — for the ingredient-mapping picker
+     * and "Item" filter dropdowns that need to see every item, not just one page.
+     */
+    public function options(): JsonResponse
+    {
+        $items = InventoryItem::query()->orderBy('name')->get();
+
+        return response()->json([
+            'data' => InventoryItemResource::collection($items),
+        ]);
     }
 
     public function store(StoreInventoryItemRequest $request): JsonResponse
@@ -157,14 +186,17 @@ class InventoryController extends Controller
         return response()->json(['message' => 'Item unarchived.']);
     }
 
-    public function logs(InventoryItem $item): JsonResponse
+    public function logs(ListInventoryLogsRequest $request, InventoryItem $item): JsonResponse
     {
         $logs = $item->logs()
             ->with('adjustedBy:id,first_name,last_name')
             ->latest('created_at')
-            ->get();
+            ->paginate($request->validated('per_page') ?? 25);
 
-        return response()->json(InventoryLogResource::collection($logs));
+        return response()->json([
+            'data' => InventoryLogResource::collection($logs->items()),
+            'meta' => $this->paginationMeta($logs),
+        ]);
     }
 
     public function history(ListInventoryHistoryRequest $request): JsonResponse

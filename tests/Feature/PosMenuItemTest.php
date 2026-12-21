@@ -62,7 +62,93 @@ class PosMenuItemTest extends TestCase
         $response = $this->asUser($this->admin)->getJson('/api/v1/pos/menu-items');
 
         $response->assertOk();
-        $response->assertJsonStructure([['id', 'name', 'price', 'category', 'is_available', 'sort_order']]);
+        $response->assertJsonStructure([
+            'data' => [['id', 'name', 'price', 'category', 'is_available', 'sort_order']],
+            'meta' => ['current_page', 'last_page', 'per_page', 'total', 'from', 'to'],
+        ]);
+    }
+
+    public function test_menu_items_list_is_paginated_at_twenty_five_per_page_by_default(): void
+    {
+        PosMenuItem::factory()->count(30)->create(['branch_id' => $this->branch->id]);
+
+        $response = $this->asUser($this->admin)->getJson('/api/v1/pos/menu-items');
+
+        $response->assertOk();
+        $this->assertCount(25, $response->json('data'));
+        $this->assertSame(2, $response->json('meta.last_page'));
+        $this->assertSame(30, $response->json('meta.total'));
+    }
+
+    public function test_menu_items_list_preserves_sort_order_then_name_ordering_across_pages(): void
+    {
+        PosMenuItem::factory()->create(['branch_id' => $this->branch->id, 'sort_order' => 2, 'name' => 'Beta']);
+        PosMenuItem::factory()->create(['branch_id' => $this->branch->id, 'sort_order' => 1, 'name' => 'Alpha']);
+        PosMenuItem::factory()->create(['branch_id' => $this->branch->id, 'sort_order' => 1, 'name' => 'Zeta']);
+
+        $response = $this->asUser($this->admin)->getJson('/api/v1/pos/menu-items');
+
+        $response->assertOk();
+        $names = array_column($response->json('data'), 'name');
+        $this->assertSame(['Alpha', 'Zeta', 'Beta'], $names);
+    }
+
+    public function test_category_filter_narrows_results_server_side(): void
+    {
+        $snack = PosMenuItem::factory()->create(['branch_id' => $this->branch->id, 'category' => 'snack', 'name' => 'Chips']);
+        PosMenuItem::factory()->create(['branch_id' => $this->branch->id, 'category' => 'drink', 'name' => 'Juice']);
+
+        $response = $this->asUser($this->admin)->getJson('/api/v1/pos/menu-items?category=snack');
+
+        $response->assertOk();
+        $this->assertSame([$snack->id], array_column($response->json('data'), 'id'));
+    }
+
+    public function test_search_filter_narrows_results_server_side(): void
+    {
+        $rice = PosMenuItem::factory()->create(['branch_id' => $this->branch->id, 'name' => 'Fried Rice']);
+        PosMenuItem::factory()->create(['branch_id' => $this->branch->id, 'name' => 'Juice']);
+
+        $response = $this->asUser($this->admin)->getJson('/api/v1/pos/menu-items?search=rice');
+
+        $response->assertOk();
+        $this->assertSame([$rice->id], array_column($response->json('data'), 'id'));
+    }
+
+    public function test_search_filter_treats_percent_and_underscore_as_literal_characters(): void
+    {
+        $literalMatch = PosMenuItem::factory()->create(['branch_id' => $this->branch->id, 'name' => '50% Off Combo']);
+        PosMenuItem::factory()->create(['branch_id' => $this->branch->id, 'name' => 'Combo Meal']);
+        PosMenuItem::factory()->create(['branch_id' => $this->branch->id, 'name' => 'Off Special']);
+
+        $response = $this->asUser($this->admin)->getJson('/api/v1/pos/menu-items?'.http_build_query(['search' => '50%']));
+
+        $response->assertOk();
+        $this->assertSame([$literalMatch->id], array_column($response->json('data'), 'id'));
+    }
+
+    public function test_invalid_category_filter_value_returns_422(): void
+    {
+        $response = $this->asUser($this->admin)->getJson('/api/v1/pos/menu-items?category=bogus');
+
+        $response->assertStatus(422);
+    }
+
+    public function test_any_authenticated_staff_role_can_view_menu_items(): void
+    {
+        // GET /pos/menu-items has no role: middleware — any authenticated staff member may call
+        // it, so there is no wrong-role-403 case here, only unauthenticated-401 (see below).
+        $response = $this->asUser($this->cashier)->getJson('/api/v1/pos/menu-items');
+
+        $response->assertOk();
+    }
+
+    public function test_unauthenticated_request_to_menu_items_is_rejected(): void
+    {
+        $response = $this->withHeaders(['X-Branch-Id' => $this->branch->id])
+            ->getJson('/api/v1/pos/menu-items');
+
+        $response->assertUnauthorized();
     }
 
     public function test_admin_can_create_menu_item(): void
@@ -150,7 +236,7 @@ class PosMenuItemTest extends TestCase
         $response = $this->asUser($this->admin)->getJson('/api/v1/pos/menu-items');
 
         $response->assertOk();
-        $ids = array_column($response->json(), 'id');
+        $ids = array_column($response->json('data'), 'id');
         $this->assertContains($ownItem->id, $ids);
         $this->assertNotContains($otherItem->id, $ids);
     }
