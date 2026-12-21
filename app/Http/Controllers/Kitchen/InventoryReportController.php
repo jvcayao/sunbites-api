@@ -24,14 +24,17 @@ class InventoryReportController extends Controller
 
         $branchId = app('active_branch')->id;
 
-        $items = InventoryItem::active()
-            ->where('branch_id', $branchId)
-            ->orderBy('name')
-            ->get();
+        $itemsQuery = InventoryItem::active()->where('branch_id', $branchId);
 
-        $outOfStock = $items->filter(fn ($item) => $item->quantity == 0)->count();
-        $belowThreshold = $items->filter(fn ($item) => $item->quantity > 0 && $item->quantity <= $item->restock_threshold)->count();
-        $overStock = $items->filter(fn ($item) => $item->overstock_threshold !== null && (float) $item->quantity > (float) $item->overstock_threshold)->count();
+        $outOfStock = $this->whereStockStatus(clone $itemsQuery, 'out')->count();
+        $belowThreshold = $this->whereStockStatus(clone $itemsQuery, 'low')->count();
+        $overStock = $this->whereStockStatus(clone $itemsQuery, 'over')->count();
+        $totalItems = (clone $itemsQuery)->count();
+
+        $items = $itemsQuery
+            ->when($validated['status'] ?? null, fn (Builder $query, string $status) => $this->whereStockStatus($query, $status))
+            ->orderBy('name')
+            ->paginate($validated['per_page'] ?? 25);
 
         $logQuery = $this->logsInDateRange($branchId, $validated);
 
@@ -52,19 +55,22 @@ class InventoryReportController extends Controller
                 'out_of_stock' => $outOfStock,
                 'below_threshold' => $belowThreshold,
                 'over_stock' => $overStock,
-                'total_items' => $items->count(),
+                'total_items' => $totalItems,
             ],
-            'items' => $items->map(fn ($item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'unit' => $item->unit,
-                'quantity' => (float) $item->quantity,
-                'restock_threshold' => (float) $item->restock_threshold,
-                'overstock_threshold' => $item->overstock_threshold !== null ? (float) $item->overstock_threshold : null,
-                'cost_per_unit' => $item->cost_per_unit !== null ? (float) $item->cost_per_unit : null,
-                'status' => $item->status,
-                'updated_at' => $item->updated_at?->toDateTimeString(),
-            ]),
+            'items' => [
+                'data' => $items->getCollection()->map(fn ($item) => [
+                    'id' => $item->id,
+                    'name' => $item->name,
+                    'unit' => $item->unit,
+                    'quantity' => (float) $item->quantity,
+                    'restock_threshold' => (float) $item->restock_threshold,
+                    'overstock_threshold' => $item->overstock_threshold !== null ? (float) $item->overstock_threshold : null,
+                    'cost_per_unit' => $item->cost_per_unit !== null ? (float) $item->cost_per_unit : null,
+                    'status' => $item->status,
+                    'updated_at' => $item->updated_at?->toDateTimeString(),
+                ]),
+                'meta' => $this->paginationMeta($items),
+            ],
             'logs' => [
                 'data' => InventoryLogResource::collection($paginatedLogs->items()),
                 'meta' => [
@@ -100,6 +106,23 @@ class InventoryReportController extends Controller
     }
 
     /**
+     * Shared by the summary counts and the `status` filter, so a filtered list's total
+     * always matches its summary count.
+     *
+     * @param  Builder<InventoryItem>  $query
+     * @param  'out'|'low'|'over'  $status
+     * @return Builder<InventoryItem>
+     */
+    private function whereStockStatus(Builder $query, string $status): Builder
+    {
+        return match ($status) {
+            'out' => $query->where('quantity', 0),
+            'low' => $query->where('quantity', '>', 0)->whereColumn('quantity', '<=', 'restock_threshold'),
+            'over' => $query->whereNotNull('overstock_threshold')->whereColumn('quantity', '>', 'overstock_threshold'),
+        };
+    }
+
+    /**
      * Logs of the branch's active items, newest first, narrowed by the optional `from`/`to` dates.
      *
      * @param  array<string, mixed>  $validated
@@ -124,7 +147,7 @@ class InventoryReportController extends Controller
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array<int, array<string, mixed>>
+     * @return array{data: array<int, array<string, mixed>>, meta: array<string, mixed>}
      */
     private function buildDiscrepancySection(int $branchId, array $filters): array
     {
@@ -149,16 +172,19 @@ class InventoryReportController extends Controller
             $query->whereDate('inventory_logs.created_at', '<=', $filters['to']);
         }
 
-        return $query->get()
-            ->sortByDesc(fn ($row) => abs((float) $row->net_change))
-            ->values()
-            ->map(fn ($row) => [
+        $discrepancy = $query
+            ->orderByRaw('ABS(net_change) DESC')
+            ->paginate(25, ['*'], 'discrepancy_page');
+
+        return [
+            'data' => $discrepancy->getCollection()->map(fn ($row) => [
                 'inventory_item_id' => $row->inventory_item_id,
                 'item_name' => $row->item_name_snapshot,
                 'adjustment_count' => (int) $row->adjustment_count,
                 'net_change' => (float) $row->net_change,
                 'last_adjusted_at' => $row->last_adjusted_at,
-            ])
-            ->all();
+            ])->all(),
+            'meta' => $this->paginationMeta($discrepancy),
+        ];
     }
 }

@@ -56,8 +56,15 @@ class DashboardController extends Controller
                 'total' => (float) $order->total,
             ]);
 
-        $lowStock = InventoryItem::where('branch_id', $branchId)
-            ->where(fn ($q) => $q->where('quantity', 0)->orWhereColumn('quantity', '<=', 'restock_threshold'))
+        $lowStockQuery = InventoryItem::where('branch_id', $branchId)
+            ->where(fn ($q) => $q->where('quantity', 0)->orWhereColumn('quantity', '<=', 'restock_threshold'));
+
+        $lowStockTotalCount = (clone $lowStockQuery)->count();
+
+        $lowStock = (clone $lowStockQuery)
+            ->orderByRaw('quantity = 0 DESC')
+            ->orderByRaw('quantity / NULLIF(restock_threshold, 0) ASC')
+            ->limit(10)
             ->get()
             ->map(fn ($item) => [
                 'id' => $item->id,
@@ -68,8 +75,14 @@ class DashboardController extends Controller
                 'status' => $item->quantity == 0 ? 'out' : 'low',
             ]);
 
-        $creditAlerts = Student::where('branch_id', $branchId)
-            ->where('credit_balance', '>', 0)
+        $creditAlertsQuery = Student::where('branch_id', $branchId)
+            ->where('credit_balance', '>', 0);
+
+        $creditAlertsTotalCount = (clone $creditAlertsQuery)->count();
+
+        $creditAlerts = (clone $creditAlertsQuery)
+            ->orderByDesc('credit_balance')
+            ->limit(10)
             ->get()
             ->map(fn ($student) => [
                 'id' => $student->id,
@@ -116,7 +129,9 @@ class DashboardController extends Controller
             'wallet_payment_orders' => $walletPaymentOrders,
             'recent_orders' => $recentOrders,
             'low_stock' => $lowStock,
+            'low_stock_total_count' => $lowStockTotalCount,
             'credit_alerts' => $creditAlerts,
+            'credit_alerts_total_count' => $creditAlertsTotalCount,
             'top_items' => $topItems,
             'staff_roster' => $staffRoster,
         ]);

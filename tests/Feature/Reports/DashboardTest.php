@@ -121,6 +121,58 @@ class DashboardTest extends TestCase
         $this->assertEquals('low', $chickenItem['status']);
     }
 
+    public function test_dashboard_caps_low_stock_at_ten_and_orders_out_of_stock_first(): void
+    {
+        for ($i = 0; $i < 15; $i++) {
+            InventoryItem::factory()->create([
+                'branch_id' => $this->branch->id,
+                'name' => "Low Stock Item {$i}",
+                // the first 5 are out-of-stock, the rest are merely low
+                'quantity' => $i < 5 ? 0 : 5,
+                'restock_threshold' => 10,
+            ]);
+        }
+
+        $response = $this->asAdmin()->getJson('/api/v1/dashboard');
+
+        $response->assertOk();
+
+        $lowStock = $response->json('low_stock');
+        $this->assertCount(10, $lowStock);
+        $this->assertSame(15, $response->json('low_stock_total_count'));
+
+        $outOfStockCount = collect($lowStock)->where('status', 'out')->count();
+        $this->assertSame(5, $outOfStockCount);
+        foreach (array_slice($lowStock, 0, 5) as $item) {
+            $this->assertSame('out', $item['status']);
+        }
+    }
+
+    public function test_dashboard_low_stock_is_branch_scoped(): void
+    {
+        $otherBranch = Branch::factory()->create(['is_active' => true]);
+        InventoryItem::factory()->create([
+            'branch_id' => $otherBranch->id,
+            'quantity' => 0,
+            'restock_threshold' => 10,
+        ]);
+
+        $response = $this->asAdmin()->getJson('/api/v1/dashboard');
+
+        $response->assertOk();
+        $this->assertSame([], $response->json('low_stock'));
+        $this->assertSame(0, $response->json('low_stock_total_count'));
+    }
+
+    public function test_dashboard_low_stock_is_empty_with_no_error_when_branch_has_none(): void
+    {
+        $response = $this->asAdmin()->getJson('/api/v1/dashboard');
+
+        $response->assertOk();
+        $this->assertSame([], $response->json('low_stock'));
+        $this->assertSame(0, $response->json('low_stock_total_count'));
+    }
+
     public function test_dashboard_shows_credit_alerts(): void
     {
         Student::factory()->create([
@@ -137,6 +189,42 @@ class DashboardTest extends TestCase
         $response->assertOk();
         $this->assertCount(1, $response->json('credit_alerts'));
         $this->assertEquals(150.0, $response->json('credit_alerts.0.credit_balance'));
+    }
+
+    public function test_dashboard_caps_credit_alerts_at_ten_ordered_by_highest_balance(): void
+    {
+        for ($i = 0; $i < 15; $i++) {
+            Student::factory()->create([
+                'branch_id' => $this->branch->id,
+                'credit_balance' => ($i + 1) * 10,
+            ]);
+        }
+
+        $response = $this->asAdmin()->getJson('/api/v1/dashboard');
+
+        $response->assertOk();
+
+        $creditAlerts = $response->json('credit_alerts');
+        $this->assertCount(10, $creditAlerts);
+        $this->assertSame(15, $response->json('credit_alerts_total_count'));
+
+        $balances = array_column($creditAlerts, 'credit_balance');
+        $this->assertSame($balances, collect($balances)->sortDesc()->values()->all());
+        $this->assertEquals(150.0, $balances[0]);
+    }
+
+    public function test_dashboard_credit_alerts_is_empty_with_no_error_when_branch_has_none(): void
+    {
+        Student::factory()->create([
+            'branch_id' => $this->branch->id,
+            'credit_balance' => 0,
+        ]);
+
+        $response = $this->asAdmin()->getJson('/api/v1/dashboard');
+
+        $response->assertOk();
+        $this->assertSame([], $response->json('credit_alerts'));
+        $this->assertSame(0, $response->json('credit_alerts_total_count'));
     }
 
     public function test_supervisor_can_access_dashboard(): void

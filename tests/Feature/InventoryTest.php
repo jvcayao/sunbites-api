@@ -68,7 +68,35 @@ class InventoryTest extends TestCase
         $response = $this->asUser($this->admin)->getJson('/api/v1/pos/inventory');
 
         $response->assertOk();
-        $response->assertJsonStructure([['id', 'name', 'quantity', 'unit', 'restock_threshold', 'status']]);
+        $response->assertJsonStructure([
+            'data' => [['id', 'name', 'quantity', 'unit', 'restock_threshold', 'status']],
+            'meta' => ['current_page', 'last_page', 'per_page', 'total', 'from', 'to'],
+        ]);
+    }
+
+    public function test_inventory_list_is_paginated_at_twenty_five_per_page_by_default(): void
+    {
+        InventoryItem::factory()->count(30)->create(['branch_id' => $this->branch->id]);
+
+        $response = $this->asUser($this->admin)->getJson('/api/v1/pos/inventory');
+
+        $response->assertOk();
+        $this->assertCount(25, $response->json('data'));
+        $this->assertSame(2, $response->json('meta.last_page'));
+        $this->assertSame(30, $response->json('meta.total'));
+    }
+
+    public function test_inventory_list_honors_per_page_and_page_params(): void
+    {
+        InventoryItem::factory()->count(30)->create(['branch_id' => $this->branch->id]);
+
+        $response = $this->asUser($this->admin)->getJson('/api/v1/pos/inventory?per_page=10&page=2');
+
+        $response->assertOk();
+        $this->assertCount(10, $response->json('data'));
+        $this->assertSame(2, $response->json('meta.current_page'));
+        $this->assertSame(3, $response->json('meta.last_page'));
+        $this->assertSame(30, $response->json('meta.total'));
     }
 
     public function test_supervisor_can_view_inventory(): void
@@ -181,7 +209,7 @@ class InventoryTest extends TestCase
         $response = $this->asUser($this->admin)->getJson('/api/v1/pos/inventory');
 
         $response->assertOk();
-        $ids = array_column($response->json(), 'id');
+        $ids = array_column($response->json('data'), 'id');
         $this->assertContains($ownItem->id, $ids);
         $this->assertNotContains($otherItem->id, $ids);
     }
@@ -291,7 +319,7 @@ class InventoryTest extends TestCase
         $response = $this->asUser($this->admin)->getJson('/api/v1/pos/inventory');
         $response->assertOk();
 
-        $ids = array_column($response->json(), 'id');
+        $ids = array_column($response->json('data'), 'id');
         $this->assertNotContains($item->id, $ids);
     }
 
@@ -305,7 +333,7 @@ class InventoryTest extends TestCase
         $response = $this->asUser($this->admin)->getJson('/api/v1/pos/inventory');
         $response->assertOk();
 
-        $ids = array_column($response->json(), 'id');
+        $ids = array_column($response->json('data'), 'id');
         $this->assertContains($item->id, $ids);
     }
 
@@ -316,7 +344,32 @@ class InventoryTest extends TestCase
         $response = $this->asUser($this->manager)->getJson('/api/v1/references/inventory');
 
         $response->assertOk();
-        $this->assertSame([$archived->id => true], collect($response->json())->pluck('is_archived', 'id')->all());
+        $this->assertSame([$archived->id => true], collect($response->json('data'))->pluck('is_archived', 'id')->all());
+    }
+
+    public function test_references_inventory_is_archived_filter_narrows_to_matching_items_with_accurate_totals(): void
+    {
+        InventoryItem::factory()->count(3)->create(['branch_id' => $this->branch->id, 'is_archived' => false]);
+        InventoryItem::factory()->count(2)->create(['branch_id' => $this->branch->id, 'is_archived' => true]);
+
+        $unfiltered = $this->asUser($this->manager)->getJson('/api/v1/references/inventory');
+        $active = $this->asUser($this->manager)->getJson('/api/v1/references/inventory?is_archived=0');
+        $archived = $this->asUser($this->manager)->getJson('/api/v1/references/inventory?is_archived=1');
+
+        $unfiltered->assertOk();
+        $this->assertSame(5, $unfiltered->json('meta.total'));
+
+        $active->assertOk();
+        $this->assertSame(3, $active->json('meta.total'));
+        $this->assertTrue(collect($active->json('data'))->every(fn ($item) => $item['is_archived'] === false));
+
+        $archived->assertOk();
+        $this->assertSame(2, $archived->json('meta.total'));
+        $this->assertTrue(collect($archived->json('data'))->every(fn ($item) => $item['is_archived'] === true));
+
+        // Paginating one filter doesn't change the other's total.
+        $this->asUser($this->manager)->getJson('/api/v1/references/inventory?is_archived=0&per_page=1&page=2');
+        $this->assertSame(2, $this->asUser($this->manager)->getJson('/api/v1/references/inventory?is_archived=1')->json('meta.total'));
     }
 
     public function test_pos_list_leaves_out_archived_items(): void
@@ -327,7 +380,7 @@ class InventoryTest extends TestCase
         $response = $this->asUser($this->manager)->getJson('/api/v1/pos/inventory');
 
         $response->assertOk();
-        $this->assertSame([$active->id], array_column($response->json(), 'id'));
+        $this->assertSame([$active->id], array_column($response->json('data'), 'id'));
     }
 
     public function test_another_branchs_archived_item_is_in_neither_list(): void
@@ -337,8 +390,8 @@ class InventoryTest extends TestCase
         $references = $this->asUser($this->manager)->getJson('/api/v1/references/inventory');
         $pos = $this->asUser($this->manager)->getJson('/api/v1/pos/inventory');
 
-        $this->assertSame([], $references->assertOk()->json());
-        $this->assertSame([], $pos->assertOk()->json());
+        $this->assertSame([], $references->assertOk()->json('data'));
+        $this->assertSame([], $pos->assertOk()->json('data'));
     }
 
     public function test_unarchiving_an_item_from_another_branch_returns_404_and_keeps_it_archived(): void
@@ -395,5 +448,81 @@ class InventoryTest extends TestCase
 
         $log = InventoryLog::where('inventory_item_id', $item->id)->first();
         $this->assertSame('Snapshot Test Item', $log->item_name_snapshot);
+    }
+
+    public function test_options_endpoint_returns_a_bare_unpaginated_array_including_archived_items(): void
+    {
+        $active = $this->makeItem(['name' => 'Active Item']);
+        $archived = $this->makeItem(['name' => 'Archived Item', 'is_archived' => true]);
+
+        $response = $this->asUser($this->admin)->getJson('/api/v1/references/inventory/options');
+
+        $response->assertOk();
+        $this->assertArrayNotHasKey('meta', $response->json());
+        $ids = array_column($response->json('data'), 'id');
+        $this->assertContains($active->id, $ids);
+        $this->assertContains($archived->id, $ids);
+    }
+
+    public function test_options_endpoint_is_branch_scoped(): void
+    {
+        $ownItem = $this->makeItem();
+        $otherItem = InventoryItem::factory()->create(['branch_id' => Branch::factory()->create(['is_active' => true])->id]);
+
+        $response = $this->asUser($this->admin)->getJson('/api/v1/references/inventory/options');
+
+        $response->assertOk();
+        $ids = array_column($response->json('data'), 'id');
+        $this->assertContains($ownItem->id, $ids);
+        $this->assertNotContains($otherItem->id, $ids);
+    }
+
+    public function test_options_endpoint_rejects_wrong_role(): void
+    {
+        $this->asUser($this->cashier)->getJson('/api/v1/references/inventory/options')->assertForbidden();
+    }
+
+    public function test_options_endpoint_rejects_unauthenticated_request(): void
+    {
+        $response = $this->withHeaders(['X-Branch-Id' => $this->branch->id])
+            ->getJson('/api/v1/references/inventory/options');
+
+        $response->assertUnauthorized();
+    }
+
+    public function test_logs_endpoint_paginates_a_single_items_adjustment_history(): void
+    {
+        $item = $this->makeItem(['quantity' => 500]);
+
+        for ($i = 0; $i < 30; $i++) {
+            InventoryLog::create([
+                'branch_id' => $this->branch->id,
+                'inventory_item_id' => $item->id,
+                'adjusted_by' => $this->admin->id,
+                'type' => 'manual',
+                'quantity_change' => -1,
+                'stock_after' => 500 - $i,
+                'item_name_snapshot' => $item->name,
+                'reason' => 'Test log '.$i,
+            ]);
+        }
+
+        $response = $this->asUser($this->admin)->getJson("/api/v1/references/inventory/{$item->id}/logs");
+
+        $response->assertOk();
+        $this->assertCount(25, $response->json('data'));
+        $this->assertSame(25, $response->json('meta.per_page'));
+        $this->assertSame(2, $response->json('meta.last_page'));
+        $this->assertSame(30, $response->json('meta.total'));
+    }
+
+    public function test_logs_endpoint_for_another_branchs_item_returns_404(): void
+    {
+        $otherBranch = Branch::factory()->create(['is_active' => true]);
+        $otherItem = InventoryItem::factory()->create(['branch_id' => $otherBranch->id]);
+
+        $response = $this->asUser($this->admin)->getJson("/api/v1/references/inventory/{$otherItem->id}/logs");
+
+        $response->assertNotFound();
     }
 }

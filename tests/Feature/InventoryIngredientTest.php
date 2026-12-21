@@ -164,7 +164,7 @@ class InventoryIngredientTest extends TestCase
         // Before mapping — should be false
         $before = $this->asUser($this->admin)->getJson('/api/v1/pos/menu-items');
         $before->assertOk();
-        $itemBefore = collect($before->json())->firstWhere('id', $this->menuItem->id);
+        $itemBefore = collect($before->json('data'))->firstWhere('id', $this->menuItem->id);
         $this->assertFalse($itemBefore['has_inventory_mapping']);
 
         // After mapping — should be true
@@ -172,7 +172,7 @@ class InventoryIngredientTest extends TestCase
 
         $after = $this->asUser($this->admin)->getJson('/api/v1/pos/menu-items');
         $after->assertOk();
-        $itemAfter = collect($after->json())->firstWhere('id', $this->menuItem->id);
+        $itemAfter = collect($after->json('data'))->firstWhere('id', $this->menuItem->id);
         $this->assertTrue($itemAfter['has_inventory_mapping']);
     }
 }
