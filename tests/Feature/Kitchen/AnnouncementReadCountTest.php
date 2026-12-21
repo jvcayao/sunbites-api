@@ -73,7 +73,7 @@ class AnnouncementReadCountTest extends TestCase
         $response->assertOk();
         $this->assertSame(
             ['Ana Reyes' => true, 'Ben Santos' => true, 'Carla Lim' => false],
-            collect($response->json('data.recipients'))
+            collect($response->json('data.recipients.data'))
                 ->mapWithKeys(fn (array $recipient): array => [$recipient['name'] => $recipient['read_at'] !== null])
                 ->sortKeys()
                 ->all(),

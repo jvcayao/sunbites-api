@@ -147,6 +147,73 @@ class InventoryReportTest extends TestCase
         $this->assertSame(4, $response->json('summary.total_items'));
     }
 
+    public function test_summary_counts_reflect_the_full_branch_even_when_items_is_a_single_row_page(): void
+    {
+        // setUp creates one OK item (quantity=50, threshold=10, no overstock_threshold)
+        InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'quantity' => 0, 'restock_threshold' => 10]);
+        InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'quantity' => 5, 'restock_threshold' => 10]);
+        InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'quantity' => 50, 'restock_threshold' => 10, 'overstock_threshold' => 30]);
+
+        $response = $this->asAdmin()->getJson('/api/v1/reports/inventory?per_page=1');
+
+        $response->assertOk();
+        $this->assertCount(1, $response->json('items.data'));
+        $this->assertSame(1, $response->json('summary.out_of_stock'));
+        $this->assertSame(1, $response->json('summary.below_threshold'));
+        $this->assertSame(1, $response->json('summary.over_stock'));
+        $this->assertSame(4, $response->json('summary.total_items'));
+    }
+
+    // -------------------------------------------------------------------------
+    // Stock Snapshot (items) pagination and status filter
+    // -------------------------------------------------------------------------
+
+    public function test_items_list_is_paginated_at_twenty_five_per_page_by_default(): void
+    {
+        InventoryItem::factory()->count(30)->create(['branch_id' => $this->branch->id]);
+
+        $response = $this->asAdmin()->getJson('/api/v1/reports/inventory');
+
+        $response->assertOk();
+        $this->assertCount(25, $response->json('items.data'));
+        // setUp's own item + the 30 just created = 31
+        $this->assertSame(31, $response->json('items.meta.total'));
+        $this->assertSame(2, $response->json('items.meta.last_page'));
+    }
+
+    public function test_status_filter_narrows_items_to_matching_status(): void
+    {
+        $outOfStock = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'name' => 'Out Item', 'quantity' => 0, 'restock_threshold' => 10]);
+        $low = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'name' => 'Low Item', 'quantity' => 5, 'restock_threshold' => 10]);
+        $over = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'name' => 'Over Item', 'quantity' => 50, 'restock_threshold' => 10, 'overstock_threshold' => 30]);
+
+        $outResponse = $this->asAdmin()->getJson('/api/v1/reports/inventory?status=out');
+        $outResponse->assertOk();
+        $this->assertSame([$outOfStock->id], array_column($outResponse->json('items.data'), 'id'));
+
+        $lowResponse = $this->asAdmin()->getJson('/api/v1/reports/inventory?status=low');
+        $lowResponse->assertOk();
+        $this->assertSame([$low->id], array_column($lowResponse->json('items.data'), 'id'));
+
+        $overResponse = $this->asAdmin()->getJson('/api/v1/reports/inventory?status=over');
+        $overResponse->assertOk();
+        $this->assertSame([$over->id], array_column($overResponse->json('items.data'), 'id'));
+    }
+
+    public function test_invalid_status_value_returns_422(): void
+    {
+        $response = $this->asAdmin()->getJson('/api/v1/reports/inventory?status=bogus');
+
+        $response->assertStatus(422);
+    }
+
+    public function test_out_of_range_per_page_returns_422(): void
+    {
+        $response = $this->asAdmin()->getJson('/api/v1/reports/inventory?per_page=99999');
+
+        $response->assertStatus(422);
+    }
+
     // -------------------------------------------------------------------------
     // Discrepancy section
     // -------------------------------------------------------------------------
@@ -163,7 +230,7 @@ class InventoryReportTest extends TestCase
         $response = $this->asAdmin()->getJson('/api/v1/reports/inventory');
 
         $response->assertOk();
-        $discrepancy = $response->json('discrepancy');
+        $discrepancy = $response->json('discrepancy.data');
         $this->assertCount(2, $discrepancy);
 
         // Sorted by abs(net_change) desc — Chicken(|-10|=10) before Rice(|+2|=2)
@@ -184,7 +251,31 @@ class InventoryReportTest extends TestCase
         $response = $this->asAdmin()->getJson('/api/v1/reports/inventory?from=2024-01-01&to=2024-01-31');
 
         $response->assertOk();
-        $this->assertEmpty($response->json('discrepancy'));
+        $this->assertEmpty($response->json('discrepancy.data'));
+    }
+
+    public function test_discrepancy_paginates_independently_of_items_and_logs(): void
+    {
+        $items = InventoryItem::factory()->count(30)->create(['branch_id' => $this->branch->id]);
+        foreach ($items as $index => $item) {
+            // Distinct net_change per item so ordering is deterministic.
+            $this->makeLog($item, InventoryLogType::Manual, $index + 1);
+        }
+        $this->makeLog($this->item, InventoryLogType::Restock, 10);
+
+        $response = $this->asAdmin()->getJson('/api/v1/reports/inventory?discrepancy_page=2');
+
+        $response->assertOk();
+        $this->assertSame(2, $response->json('discrepancy.meta.current_page'));
+        $this->assertSame(25, $response->json('discrepancy.meta.per_page'));
+        $this->assertSame(30, $response->json('discrepancy.meta.total'));
+        // `page` (logs) is untouched by `discrepancy_page`.
+        $this->assertSame(1, $response->json('logs.meta.current_page'));
+
+        $pageTwoResponse = $this->asAdmin()->getJson('/api/v1/reports/inventory?page=2');
+        $pageTwoResponse->assertOk();
+        // `page` (logs) does not move `discrepancy_page`.
+        $this->assertSame(1, $pageTwoResponse->json('discrepancy.meta.current_page'));
     }
 
     // -------------------------------------------------------------------------
