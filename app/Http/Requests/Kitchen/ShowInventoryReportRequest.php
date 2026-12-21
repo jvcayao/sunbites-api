@@ -26,6 +26,8 @@ class ShowInventoryReportRequest extends FormRequest
             'to' => ['nullable', 'date'],
             'type' => ['nullable', Rule::enum(InventoryLogType::class)],
             'item_id' => ['nullable', 'integer', 'exists:inventory_items,id'],
+            'status' => ['nullable', Rule::in(['out', 'low', 'over'])],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];
     }
 }

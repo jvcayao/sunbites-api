@@ -101,8 +101,9 @@ Route::middleware(['auth:sanctum', 'ability:staff', 'branch.required'])->group(f
         Route::post('/pos/inventory/{item}/adjust', [InventoryController::class, 'adjust']);
         Route::get('/references/inventory', [InventoryController::class, 'indexForManagement']);
         Route::post('/references/inventory', [InventoryController::class, 'store']);
-        // NOTE: /history must be defined before /{item} to avoid route conflict
+        // NOTE: /history and /options must be defined before /{item} to avoid route conflict
         Route::get('/references/inventory/history', [InventoryController::class, 'history']);
+        Route::get('/references/inventory/options', [InventoryController::class, 'options']);
         Route::put('/references/inventory/{item}', [InventoryController::class, 'update']);
         Route::delete('/references/inventory/{item}', [InventoryController::class, 'destroy']);
         Route::get('/references/inventory/{item}/logs', [InventoryController::class, 'logs']);

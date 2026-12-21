@@ -61,11 +61,7 @@ class DailySummaryController extends Controller
             ->selectRaw('order_items.name, SUM(order_items.quantity) as quantity')
             ->groupBy('order_items.name')
             ->orderByDesc('quantity')
-            ->get()
-            ->map(fn ($row) => [
-                'name' => $row->name,
-                'quantity_sold' => (int) $row->quantity,
-            ]);
+            ->paginate($validated['per_page'] ?? 25);
 
         return response()->json([
             'date' => $date,
@@ -75,7 +71,13 @@ class DailySummaryController extends Controller
             'total_revenue' => (float) ($totals?->total_revenue ?? 0),
             'cashier_breakdown' => $cashierBreakdown,
             'credit_collections' => $this->creditCollections($branchId, $date),
-            'items_sold' => $itemsSold,
+            'items_sold' => [
+                'data' => $itemsSold->getCollection()->map(fn ($row) => [
+                    'name' => $row->name,
+                    'quantity_sold' => (int) $row->quantity,
+                ]),
+                'meta' => $this->paginationMeta($itemsSold),
+            ],
         ]);
     }
 
