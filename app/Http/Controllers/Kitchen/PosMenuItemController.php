@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Kitchen;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Kitchen\ListPosMenuItemsRequest;
 use App\Http\Requests\Kitchen\SavePosMenuItemRequest;
 use App\Http\Resources\PosMenuItemResource;
 use App\Models\PosMenuItem;
@@ -12,14 +13,21 @@ use Spatie\Activitylog\Facades\Activity;
 
 class PosMenuItemController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(ListPosMenuItemsRequest $request): JsonResponse
     {
+        $validated = $request->validated();
+
         $items = PosMenuItem::with('inventoryItems')
+            ->when($validated['category'] ?? null, fn ($q, $category) => $q->where('category', $category))
+            ->when($validated['search'] ?? null, fn ($q, $search) => $q->whereContainsLiteral('lower(name)', mb_strtolower($search)))
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get();
+            ->paginate($validated['per_page'] ?? 25);
 
-        return response()->json(PosMenuItemResource::collection($items));
+        return response()->json([
+            'data' => PosMenuItemResource::collection($items->items()),
+            'meta' => $this->paginationMeta($items),
+        ]);
     }
 
     public function store(SavePosMenuItemRequest $request): JsonResponse

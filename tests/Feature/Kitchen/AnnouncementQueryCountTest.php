@@ -58,7 +58,7 @@ class AnnouncementQueryCountTest extends TestCase
         $this->queryCount(fn () => $this->asAdmin()->getJson("/api/v1/announcements/{$oneRecipient->id}")->assertOk());
 
         $queriesForOne = $this->queryCount(fn () => $this->asAdmin()->getJson("/api/v1/announcements/{$oneRecipient->id}")->assertOk());
-        $queriesForFive = $this->queryCount(fn () => $this->asAdmin()->getJson("/api/v1/announcements/{$fiveRecipients->id}")->assertOk()->assertJsonCount(5, 'data.recipients'));
+        $queriesForFive = $this->queryCount(fn () => $this->asAdmin()->getJson("/api/v1/announcements/{$fiveRecipients->id}")->assertOk()->assertJsonCount(5, 'data.recipients.data'));
 
         $this->assertSame($queriesForOne, $queriesForFive);
     }

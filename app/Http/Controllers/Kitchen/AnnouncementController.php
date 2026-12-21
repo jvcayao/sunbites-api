@@ -9,6 +9,7 @@ use App\Models\ParentUser;
 use App\Models\User;
 use App\Notifications\AnnouncementNotification;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class AnnouncementController extends Controller
@@ -85,20 +86,22 @@ class AnnouncementController extends Controller
         return response()->json(['id' => $announcement->id], 201);
     }
 
-    public function show(Announcement $announcement): JsonResponse
+    public function show(Request $request, Announcement $announcement): JsonResponse
     {
         abort_if($announcement->branch_id !== app('active_branch')->id, 404);
 
         $announcement->load('sender');
 
+        $perPage = min(max($request->integer('per_page', 25), 1), 100);
+
         $notifications = DB::table('notifications')
             ->whereRaw("JSON_EXTRACT(data, '$.announcement_id') = ?", [$announcement->id])
-            ->get();
+            ->paginate($perPage);
 
         $model = $announcement->recipient_type === 'parents' ? ParentUser::class : User::class;
-        $notifiables = $model::whereIn('id', $notifications->pluck('notifiable_id'))->get()->keyBy('id');
+        $notifiables = $model::whereIn('id', $notifications->getCollection()->pluck('notifiable_id'))->get()->keyBy('id');
 
-        $recipients = $notifications->map(function ($n) use ($notifiables) {
+        $recipients = $notifications->getCollection()->map(function ($n) use ($notifiables) {
             $notifiable = $notifiables->get($n->notifiable_id);
 
             return [
@@ -117,7 +120,10 @@ class AnnouncementController extends Controller
                 'recipient_type' => $announcement->recipient_type,
                 'recipient_count' => $announcement->recipient_count,
                 'created_at' => $announcement->created_at,
-                'recipients' => $recipients,
+                'recipients' => [
+                    'data' => $recipients,
+                    'meta' => $this->paginationMeta($notifications),
+                ],
             ],
         ]);
     }
