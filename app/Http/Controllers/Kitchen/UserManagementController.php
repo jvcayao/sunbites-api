@@ -84,7 +84,7 @@ class UserManagementController extends Controller
     {
         $validated = $request->validated();
 
-        $this->ensureMayAssignRole($request->user(), $validated['role']);
+        $this->ensureMayAssignRole($request->user(), $validated['role'], $user);
 
         $user = DB::transaction(function () use ($validated, $request, $user) {
             $oldRole = $user->getRoleNames()->first();
@@ -213,10 +213,14 @@ class UserManagementController extends Controller
         return response()->json($user->load('branches')->branches);
     }
 
-    private function ensureMayAssignRole(User $actor, string $role): void
+    private function ensureMayAssignRole(User $actor, string $role, ?User $target = null): void
     {
         if ($role === 'admin' && ! $actor->hasRole('admin')) {
             abort(403, 'Only an admin may assign the admin role.');
+        }
+
+        if ($target && $target->hasRole('admin') && ! $actor->hasRole('admin')) {
+            abort(403, 'Only an admin may modify an admin account.');
         }
     }
 

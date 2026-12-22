@@ -17,6 +17,7 @@ use Sentry\Laravel\Integration;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -66,6 +67,14 @@ return Application::configure(basePath: dirname(__DIR__))
                 if ($e instanceof ValidationException) {
                     return response()->json(['message' => 'Validation failed.', 'errors' => $e->errors()], 422);
                 }
+
+                if ($e instanceof HttpExceptionInterface) {
+                    return null;
+                }
+
+                report($e);
+
+                return response()->json(['message' => 'Something went wrong.'], 500);
             }
         });
     })->create();

@@ -9,6 +9,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class StudentReportTest extends TestCase
@@ -384,6 +385,25 @@ class StudentReportTest extends TestCase
 
         $this->assertSame('', $row[12]);
         $this->assertSame('', $row[13]);
+    }
+
+    public function test_export_escapes_formula_injection_in_notes(): void
+    {
+        $maliciousNotes = '=HYPERLINK("http://evil.example","x")';
+        Student::factory()->create([
+            'branch_id' => $this->branch->id,
+            'first_name' => 'Solo',
+            'notes' => $maliciousNotes,
+        ]);
+
+        $response = $this->asManager()->get('/api/v1/reports/students/export');
+
+        $response->assertOk();
+
+        $spreadsheet = IOFactory::load($response->baseResponse->getFile()->getPathname());
+        $notesCell = $spreadsheet->getActiveSheet()->getCell('N2')->getValue();
+
+        $this->assertSame("'".$maliciousNotes, $notesCell);
     }
 
     public function test_summary_total_defaults_to_enrolled_only_when_no_status_filter(): void
