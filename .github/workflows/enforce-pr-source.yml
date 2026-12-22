@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Verify head branch
-        if: github.head_ref != 'staging'
+        if: github.head_ref != 'staging' && github.actor != 'dependabot[bot]'
         run: |
           echo "::error::Pull requests into main must come from staging (got '${{ github.head_ref }}')."
           exit 1
