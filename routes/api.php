@@ -24,6 +24,6 @@ Route::prefix('v1')->group(function () {
         Route::post('pre-registrations', [PreRegistrationController::class, 'store'])
             ->middleware('throttle:3,60');
         Route::post('kiosk/lookup', [KioskLookupController::class, 'lookup'])
-            ->middleware('throttle:10,1');
+            ->middleware(['throttle:10,1', 'throttle:kiosk-lookup']);
     });
 });
