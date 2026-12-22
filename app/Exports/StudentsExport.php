@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Support\ExcelCellSanitizer;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -50,8 +51,8 @@ class StudentsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
 
         return [
             $student->student_number,
-            $student->first_name,
-            $student->last_name,
+            ExcelCellSanitizer::escapeFormula($student->first_name),
+            ExcelCellSanitizer::escapeFormula($student->last_name),
             $student->grade_level,
             $student->section ?? '—',
             $student->enrollment_status?->value ?? '—',
@@ -59,10 +60,10 @@ class StudentsExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
             $student->student_type?->value ?? '—',
             number_format((float) ($student->wallet?->balanceFloat ?? 0), 2),
             number_format((float) $student->total_spent, 2),
-            $primaryContact?->full_name ?? '—',
+            ExcelCellSanitizer::escapeFormula($primaryContact?->full_name) ?? '—',
             $primaryContact?->phone ?? '—',
-            $student->allergies ?? '',
-            $student->notes ?? '',
+            ExcelCellSanitizer::escapeFormula($student->allergies) ?? '',
+            ExcelCellSanitizer::escapeFormula($student->notes) ?? '',
         ];
     }
 
