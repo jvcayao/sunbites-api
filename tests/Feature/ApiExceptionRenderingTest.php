@@ -9,7 +9,9 @@ use App\Models\StudentContact;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Sanctum;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -92,6 +94,30 @@ class ApiExceptionRenderingTest extends TestCase
         $response = $this->asStaff($cashier)->getJson('/api/v1/users');
 
         $response->assertForbidden()->assertExactJson(['message' => 'User does not have the right roles.']);
+    }
+
+    public function test_an_unhandled_exception_type_returns_the_generic_500_message(): void
+    {
+        Route::get('/api/_test/unhandled-exception', function (): never {
+            throw new RuntimeException('Something exploded that no renderable branch expects.');
+        });
+
+        $response = $this->getJson('/api/_test/unhandled-exception');
+
+        $response->assertStatus(500)->assertExactJson(['message' => 'Something went wrong.']);
+    }
+
+    public function test_the_generic_500_message_is_returned_even_when_debug_is_enabled(): void
+    {
+        config(['app.debug' => true]);
+
+        Route::get('/api/_test/unhandled-exception-debug', function (): never {
+            throw new RuntimeException('Should never reach the client, even with APP_DEBUG=true.');
+        });
+
+        $response = $this->getJson('/api/_test/unhandled-exception-debug');
+
+        $response->assertStatus(500)->assertExactJson(['message' => 'Something went wrong.']);
     }
 
     private function staff(string $role): User
