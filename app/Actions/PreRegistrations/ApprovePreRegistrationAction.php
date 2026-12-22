@@ -3,6 +3,8 @@
 namespace App\Actions\PreRegistrations;
 
 use App\Enums\PreRegistrationStatus;
+use App\Enums\SchoolMonth;
+use App\Enums\StudentType;
 use App\Mail\PreRegistrationApprovedMail;
 use App\Models\PreRegistration;
 use App\Models\Student;
@@ -11,6 +13,7 @@ use App\Models\User;
 use App\Services\EnrollmentService;
 use App\Services\ParentProvisioningService;
 use App\Services\StudentDuplicateService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
@@ -41,6 +44,8 @@ class ApprovePreRegistrationAction
                 422,
                 'Only pending pre-registrations can be approved.'
             );
+
+            $this->ensureSubscriptionPeriodIsValid($locked);
 
             // PRIMARY: name + birthday — always runs, regardless of student_number
             abort_if(
@@ -107,5 +112,38 @@ class ApprovePreRegistrationAction
         }
 
         return $student;
+    }
+
+    /**
+     * The public form no longer collects the subscription period, so staff must set a
+     * complete, forward-running one before a subscription pre-registration is enrolled.
+     */
+    private function ensureSubscriptionPeriodIsValid(PreRegistration $preRegistration): void
+    {
+        if ($preRegistration->enrollment_type !== StudentType::Subscription->value) {
+            return;
+        }
+
+        abort_if(
+            $preRegistration->subscription_start_month === null
+                || $preRegistration->subscription_start_year === null
+                || $preRegistration->subscription_end_month === null
+                || $preRegistration->subscription_end_year === null,
+            422,
+            'Set the subscription period before approving.'
+        );
+
+        $start = Carbon::createFromDate(
+            $preRegistration->subscription_start_year,
+            SchoolMonth::from($preRegistration->subscription_start_month)->toMonthNumber(),
+            1
+        );
+        $end = Carbon::createFromDate(
+            $preRegistration->subscription_end_year,
+            SchoolMonth::from($preRegistration->subscription_end_month)->toMonthNumber(),
+            1
+        );
+
+        abort_if($end->lt($start), 422, 'Subscription end month must not be before the start month.');
     }
 }

@@ -59,20 +59,6 @@ class PreRegistrationContractTest extends ContractTestCase
         $this->assertContract($response, self::ROUTE, '503-recaptcha-unavailable');
     }
 
-    public function test_public_pre_registration_ending_before_it_starts_matches_contract(): void
-    {
-        $this->fakeRecaptcha(success: true);
-
-        $response = $this->postJson('/api/v1/public/pre-registrations', $this->submission([
-            'subscription_start_month' => 'march',
-            'subscription_start_year' => 2027,
-            'subscription_end_month' => 'june',
-            'subscription_end_year' => 2026,
-        ]));
-
-        $this->assertContract($response, self::ROUTE, '422-end-before-start');
-    }
-
     private function fakeRecaptcha(bool $success): void
     {
         Http::preventStrayRequests();

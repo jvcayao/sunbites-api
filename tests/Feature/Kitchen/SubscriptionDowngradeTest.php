@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Kitchen;
 
+use App\Actions\DowngradeStudentSubscriptionAction;
 use App\Enums\SchoolMonth;
 use App\Models\Branch;
 use App\Models\Student;
@@ -10,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
 class SubscriptionDowngradeTest extends TestCase
@@ -222,6 +224,55 @@ class SubscriptionDowngradeTest extends TestCase
             'subject_id' => $this->student->id,
             'description' => 'students.downgraded_to_non_subscription',
         ]);
+    }
+
+    public function test_manual_downgrade_logs_activity_as_triggered_by_staff(): void
+    {
+        $now = now();
+        $currentMonth = SchoolMonth::fromMonthNumber($now->month)?->value ?? 'june';
+
+        StudentMonthlyPayment::factory()->unpaid()->create([
+            'student_id' => $this->student->id,
+            'school_month' => $currentMonth,
+            'year' => $now->year,
+            'amount' => 2970,
+        ]);
+
+        $this->asAdmin()->postJson(
+            "/api/v1/students/{$this->student->id}/downgrade-subscription"
+        );
+
+        $activity = Activity::where('subject_type', Student::class)
+            ->where('subject_id', $this->student->id)
+            ->where('description', 'students.downgraded_to_non_subscription')
+            ->firstOrFail();
+
+        $this->assertSame('staff', $activity->properties['triggered_by']);
+    }
+
+    public function test_action_can_be_called_with_no_causer_for_scheduler_triggered_downgrade(): void
+    {
+        $now = now();
+        $currentMonth = SchoolMonth::fromMonthNumber($now->month)?->value ?? 'june';
+
+        StudentMonthlyPayment::factory()->unpaid()->create([
+            'student_id' => $this->student->id,
+            'school_month' => $currentMonth,
+            'year' => $now->year,
+            'amount' => 2970,
+        ]);
+
+        $downgraded = app(DowngradeStudentSubscriptionAction::class)->execute($this->student, null, 'scheduler');
+
+        $this->assertSame('non_subscription', $downgraded->student_type->value);
+
+        $activity = Activity::where('subject_type', Student::class)
+            ->where('subject_id', $this->student->id)
+            ->where('description', 'students.downgraded_to_non_subscription')
+            ->firstOrFail();
+
+        $this->assertSame('scheduler', $activity->properties['triggered_by']);
+        $this->assertNull($activity->causer_id);
     }
 
     public function test_downgrade_fails_if_student_is_not_subscription(): void

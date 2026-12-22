@@ -36,7 +36,7 @@ class ContractScenarioTest extends ContractTestCase
         'pre_registrations' => 5,
         'pre_registration_contacts' => 10,
         'parent_payment_reminders' => 1,
-        'system_configurations' => 5,
+        'system_configurations' => 6,
     ];
 
     public function test_build_creates_the_documented_rows(): void

@@ -205,6 +205,75 @@ class PreRegistrationTest extends TestCase
         $response->assertStatus(422);
     }
 
+    public function test_approve_subscription_without_period_returns_422(): void
+    {
+        $preReg = $this->createPreRegWithContact([
+            'enrollment_type' => 'subscription',
+            'subscription_start_month' => null,
+            'subscription_start_year' => null,
+            'subscription_end_month' => null,
+            'subscription_end_year' => null,
+        ]);
+
+        $response = $this->asAdmin()->postJson("/api/v1/pre-registrations/{$preReg->id}/approve");
+
+        $response->assertStatus(422)
+            ->assertJsonFragment(['message' => 'Set the subscription period before approving.']);
+
+        $this->assertDatabaseHas('pre_registrations', [
+            'id' => $preReg->id,
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseMissing('students', [
+            'first_name' => $preReg->first_name,
+            'last_name' => $preReg->last_name,
+        ]);
+    }
+
+    public function test_approve_subscription_with_end_before_start_returns_422(): void
+    {
+        $preReg = $this->createPreRegWithContact([
+            'enrollment_type' => 'subscription',
+            'subscription_start_month' => 'march',
+            'subscription_start_year' => 2027,
+            'subscription_end_month' => 'june',
+            'subscription_end_year' => 2026,
+        ]);
+
+        $response = $this->asAdmin()->postJson("/api/v1/pre-registrations/{$preReg->id}/approve");
+
+        $response->assertStatus(422)
+            ->assertJsonFragment(['message' => 'Subscription end month must not be before the start month.']);
+
+        $this->assertDatabaseMissing('students', [
+            'first_name' => $preReg->first_name,
+            'last_name' => $preReg->last_name,
+        ]);
+    }
+
+    public function test_admin_can_approve_subscription_pre_registration_with_valid_period(): void
+    {
+        Mail::fake();
+        Notification::fake();
+
+        $preReg = PreRegistration::factory()->subscription()->create(['branch_id' => $this->branch->id]);
+        PreRegistrationContact::factory()->primary()->create(['pre_registration_id' => $preReg->id]);
+
+        $response = $this->asAdmin()->postJson("/api/v1/pre-registrations/{$preReg->id}/approve");
+
+        $response->assertOk();
+
+        $this->assertDatabaseHas('pre_registrations', [
+            'id' => $preReg->id,
+            'status' => 'approved',
+        ]);
+        $this->assertDatabaseHas('students', [
+            'first_name' => $preReg->first_name,
+            'last_name' => $preReg->last_name,
+            'branch_id' => $this->branch->id,
+        ]);
+    }
+
     public function test_supervisor_cannot_approve(): void
     {
         $preReg = $this->createPreRegWithContact();

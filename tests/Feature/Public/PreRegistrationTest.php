@@ -121,7 +121,7 @@ class PreRegistrationTest extends TestCase
         $response->assertStatus(422);
     }
 
-    public function test_subscription_type_without_period_fields_returns_422(): void
+    public function test_subscription_type_without_period_fields_is_accepted_and_stores_them_as_null(): void
     {
         Http::fake([
             'https://www.google.com/recaptcha/api/siteverify' => Http::response(['success' => true, 'score' => 0.9]),
@@ -131,8 +131,42 @@ class PreRegistrationTest extends TestCase
 
         $response = $this->postJson('/api/v1/public/pre-registrations', $payload);
 
-        $response->assertStatus(422)
-            ->assertJsonValidationErrors(['subscription_start_month', 'subscription_start_year']);
+        $response->assertCreated();
+        $this->assertDatabaseHas('pre_registrations', [
+            'first_name' => 'Juan',
+            'enrollment_type' => 'subscription',
+            'subscription_start_month' => null,
+            'subscription_start_year' => null,
+            'subscription_end_month' => null,
+            'subscription_end_year' => null,
+        ]);
+    }
+
+    public function test_subscription_type_with_period_fields_still_stores_them_as_null(): void
+    {
+        Http::fake([
+            'https://www.google.com/recaptcha/api/siteverify' => Http::response(['success' => true, 'score' => 0.9]),
+        ]);
+
+        $payload = array_merge($this->validPayload, [
+            'enrollment_type' => 'subscription',
+            'subscription_start_month' => 'june',
+            'subscription_start_year' => 2026,
+            'subscription_end_month' => 'march',
+            'subscription_end_year' => 2027,
+        ]);
+
+        $response = $this->postJson('/api/v1/public/pre-registrations', $payload);
+
+        $response->assertCreated();
+        $this->assertDatabaseHas('pre_registrations', [
+            'first_name' => 'Juan',
+            'enrollment_type' => 'subscription',
+            'subscription_start_month' => null,
+            'subscription_start_year' => null,
+            'subscription_end_month' => null,
+            'subscription_end_year' => null,
+        ]);
     }
 
     public function test_missing_required_field_returns_422(): void

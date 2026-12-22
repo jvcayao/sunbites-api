@@ -25,6 +25,7 @@ class SystemConfiguration extends Model
             return match ($record->type) {
                 'integer' => (int) $record->value,
                 'decimal' => (float) $record->value,
+                'boolean' => $record->value === '1',
                 default => $record->value,
             };
         });
