@@ -21,3 +21,4 @@ Homestead.yaml
 .superpowers/
 testing
 /tests/Fixtures/contracts
+/.kiro
