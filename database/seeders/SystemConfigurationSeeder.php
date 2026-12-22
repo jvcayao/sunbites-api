@@ -45,6 +45,13 @@ class SystemConfigurationSeeder extends Seeder
                 'label' => 'Pre-Registration Expiry Days',
                 'description' => 'Number of days before a pending pre-registration expires automatically.',
             ],
+            [
+                'key' => 'auto_downgrade_subscriptions_enabled',
+                'value' => '0',
+                'type' => 'boolean',
+                'label' => 'Auto-Downgrade Unpaid Subscriptions',
+                'description' => 'When enabled, a scheduled job on the 1st of each month downgrades subscription students who have not paid for the new month to non-subscription (wallet-only).',
+            ],
         ], ['key'], ['value', 'type', 'label', 'description']);
     }
 }

@@ -11,9 +11,9 @@ use Illuminate\Support\Facades\DB;
 
 class DowngradeStudentSubscriptionAction
 {
-    public function execute(Student $student, User $causer): Student
+    public function execute(Student $student, ?User $causer, string $triggeredBy = 'staff'): Student
     {
-        return DB::transaction(function () use ($student, $causer): Student {
+        return DB::transaction(function () use ($student, $causer, $triggeredBy): Student {
             $allPayments = $student->monthlyPayments()->get();
 
             $unpaidPayments = $allPayments->filter(fn ($payment) => $payment->status === PaymentStatus::Unpaid);
@@ -36,6 +36,7 @@ class DowngradeStudentSubscriptionAction
                     'deleted_count' => count($deletedMonthLabels),
                     'paid_months_retained' => $paidMonthLabels,
                     'note' => 'Unpaid monthly payments were removed. Paid months are retained for history.',
+                    'triggered_by' => $triggeredBy,
                 ])
                 ->log('students.downgraded_to_non_subscription');
 

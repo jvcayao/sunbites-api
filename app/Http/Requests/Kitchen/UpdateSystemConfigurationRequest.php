@@ -27,6 +27,18 @@ class UpdateSystemConfigurationRequest extends FormRequest
     }
 
     /**
+     * Normalizes a boolean-type value to '1'/'0' before validation. Without this, submitting
+     * `false` ends up stored by the generic controller as `(string) false === ''`, not '0' —
+     * leaving an empty string in the database for "disabled" instead of a readable value.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->configuration()->type === 'boolean' && $this->has('value')) {
+            $this->merge(['value' => $this->boolean('value') ? '1' : '0']);
+        }
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function rules(): array
@@ -34,6 +46,7 @@ class UpdateSystemConfigurationRequest extends FormRequest
         return match ($this->configuration()->type) {
             'integer' => ['value' => ['required', 'integer', 'min:0']],
             'decimal' => ['value' => ['required', 'numeric', 'min:0']],
+            'boolean' => ['value' => ['required', 'boolean']],
             default => ['value' => ['required', 'string', 'max:255']],
         };
     }
