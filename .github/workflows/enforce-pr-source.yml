@@ -1,0 +1,16 @@
+name: Enforce Staging Source
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  check-source-branch:
+    name: PR into main must come from staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify head branch
+        if: github.head_ref != 'staging'
+        run: |
+          echo "::error::Pull requests into main must come from staging (got '${{ github.head_ref }}')."
+          exit 1

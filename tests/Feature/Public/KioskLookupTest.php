@@ -25,7 +25,7 @@ class KioskLookupTest extends TestCase
         $this->menuItem = PosMenuItem::factory()->create(['branch_id' => $branch->id]);
     }
 
-    public function test_enrolled_student_gets_balance_and_orders(): void
+    public function test_enrolled_student_gets_name_grade_and_balance(): void
     {
         $student = Student::factory()->create([
             'first_name' => 'Juan',
@@ -37,21 +37,13 @@ class KioskLookupTest extends TestCase
 
         $student->deposit(20000); // ₱200.00
 
-        $order = Order::factory()->create(['student_id' => $student->id]);
-        OrderItem::factory()->create([
-            'order_id' => $order->id,
-            'pos_menu_item_id' => $this->menuItem->id,
-            'name' => 'Rice Meal',
-            'line_total' => 5500,
-        ]);
-
         $response = $this->postJson('/api/v1/public/kiosk/lookup', [
             'qr_code' => 'SB-testqrcode1234',
         ]);
 
         $response->assertOk()
             ->assertJsonStructure([
-                'name', 'initials', 'grade_level', 'student_type', 'balance', 'last_orders',
+                'name', 'initials', 'grade_level', 'student_type', 'balance',
             ])
             ->assertJson([
                 'name' => 'Juan Dela Cruz',
@@ -61,14 +53,14 @@ class KioskLookupTest extends TestCase
             ]);
     }
 
-    public function test_last_orders_are_capped_at_five(): void
+    public function test_response_does_not_include_last_orders(): void
     {
         $student = Student::factory()->create([
             'enrollment_status' => EnrollmentStatus::Enrolled,
             'qr_code' => 'SB-captest1234567',
         ]);
 
-        Order::factory(7)->create(['student_id' => $student->id])->each(function ($order) {
+        Order::factory(2)->create(['student_id' => $student->id])->each(function ($order) {
             OrderItem::factory()->create([
                 'order_id' => $order->id,
                 'pos_menu_item_id' => $this->menuItem->id,
@@ -80,7 +72,25 @@ class KioskLookupTest extends TestCase
         ]);
 
         $response->assertOk();
-        $this->assertCount(5, $response->json('last_orders'));
+        $this->assertArrayNotHasKey('last_orders', $response->json());
+    }
+
+    public function test_lookups_for_the_same_qr_code_are_rate_limited_across_different_ips(): void
+    {
+        Student::factory()->create([
+            'enrollment_status' => EnrollmentStatus::Enrolled,
+            'qr_code' => 'SB-ratelimittest1',
+        ]);
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => "10.0.0.{$i}"])
+                ->postJson('/api/v1/public/kiosk/lookup', ['qr_code' => 'SB-ratelimittest1'])
+                ->assertOk();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.99'])
+            ->postJson('/api/v1/public/kiosk/lookup', ['qr_code' => 'SB-ratelimittest1'])
+            ->assertTooManyRequests();
     }
 
     public function test_returns_404_for_unknown_qr_code(): void

@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 // Parent auth — public (rate limited)
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:portal-login');
 Route::post('/auth/password/email', [AuthController::class, 'forgotPassword'])->middleware('throttle:portal-forgot-password');
-Route::post('/auth/password/reset', [AuthController::class, 'resetPassword']);
+Route::post('/auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:portal-password-reset');
 
 // Parent portal — authenticated
 Route::middleware(['auth:parents', 'ability:parent'])->group(function () {

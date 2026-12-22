@@ -174,7 +174,7 @@ This applies to both:
 )),
 ```
 
-Also set the required Sanctum and session env vars on each environment at the time: `SANCTUM_STATEFUL_DOMAINS` to that environment's frontend origins, and `SESSION_DOMAIN` to `.sunbites.com.ph`. The production values are in the Commands Run During Initial Deployment section below (steps 7 and 8).
+Also set the required session env var on each environment at the time: `SESSION_DOMAIN` to `.sunbites.com.ph`. The production value is in the Commands Run During Initial Deployment section below (steps 7 and 8).
 
 ---
 
@@ -360,7 +360,6 @@ Set the same four values as step 8, against the old staging environment, with th
 ### Step 8 — Fix CORS and Sanctum on production
 
 ```bash
-cloud environment:variables main --action=set --key=SANCTUM_STATEFUL_DOMAINS --value="pos.sunbites.com.ph,portal.sunbites.com.ph,localhost,localhost:3000,127.0.0.1" --force -n
 cloud environment:variables main --action=set --key=CORS_ALLOWED_ORIGINS --value="https://pos.sunbites.com.ph,https://portal.sunbites.com.ph,http://localhost:3000,http://localhost:3001" --force -n
 cloud environment:variables main --action=set --key=SESSION_DOMAIN --value=".sunbites.com.ph" --force -n
 cloud command:run main --cmd='php artisan config:clear' -n

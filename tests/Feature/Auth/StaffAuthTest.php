@@ -83,6 +83,17 @@ class StaffAuthTest extends TestCase
             ->assertJsonPath('email', $user->email);
     }
 
+    public function test_authenticated_api_response_has_no_session_cookie(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $token = $user->createToken('staff-token', ['staff'])->plainTextToken;
+
+        $response = $this->withToken($token)->getJson('/api/v1/auth/user');
+
+        $response->assertOk();
+        $this->assertFalse($response->headers->has('Set-Cookie'), 'The API is bearer-token-only and must never set a session cookie.');
+    }
+
     public function test_unauthenticated_request_returns_401(): void
     {
         $this->getJson('/api/v1/auth/user')->assertUnauthorized();
