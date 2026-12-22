@@ -263,6 +263,45 @@ class UserManagementTest extends TestCase
         $this->assertTrue($fresh->hasRole('supervisor'));
     }
 
+    public function test_manager_cannot_update_an_admin_target(): void
+    {
+        $adminTarget = User::factory()->create();
+        $adminTarget->assignRole('admin');
+
+        $manager = User::factory()->create();
+        $manager->assignRole('manager');
+        $managerToken = $manager->createToken('staff', ['staff'])->plainTextToken;
+
+        $response = $this->withToken($managerToken)
+            ->putJson("/api/v1/users/{$adminTarget->id}", [
+                'first_name' => $adminTarget->first_name,
+                'last_name' => $adminTarget->last_name,
+                'email' => $adminTarget->email,
+                'role' => 'manager',
+            ]);
+
+        $response->assertForbidden();
+        $this->assertDatabaseHas('users', ['id' => $adminTarget->id, 'first_name' => $adminTarget->first_name]);
+        $this->assertTrue($adminTarget->fresh()->hasRole('admin'));
+    }
+
+    public function test_admin_can_update_an_admin_target(): void
+    {
+        $adminTarget = User::factory()->create();
+        $adminTarget->assignRole('admin');
+
+        $response = $this->withToken($this->adminToken())
+            ->putJson("/api/v1/users/{$adminTarget->id}", [
+                'first_name' => 'Updated',
+                'last_name' => $adminTarget->last_name,
+                'email' => $adminTarget->email,
+                'role' => 'admin',
+            ]);
+
+        $response->assertOk();
+        $this->assertDatabaseHas('users', ['id' => $adminTarget->id, 'first_name' => 'Updated']);
+    }
+
     public function test_admin_can_deactivate_user(): void
     {
         $user = User::factory()->create();
@@ -334,6 +373,24 @@ class UserManagementTest extends TestCase
         });
     }
 
+    public function test_manager_cannot_send_password_reset_email_to_admin(): void
+    {
+        Mail::fake();
+
+        $adminTarget = User::factory()->create();
+        $adminTarget->assignRole('admin');
+
+        $manager = User::factory()->create();
+        $manager->assignRole('manager');
+        $managerToken = $manager->createToken('staff', ['staff'])->plainTextToken;
+
+        $response = $this->withToken($managerToken)
+            ->postJson("/api/v1/users/{$adminTarget->id}/reset-password");
+
+        $response->assertForbidden();
+        Mail::assertNothingQueued();
+    }
+
     public function test_photo_upload_rejects_invalid_mime(): void
     {
         Storage::fake('private');
@@ -368,6 +425,25 @@ class UserManagementTest extends TestCase
             ->assertJsonStructure(['errors' => ['photo']]);
     }
 
+    public function test_manager_cannot_upload_photo_for_admin(): void
+    {
+        Storage::fake('private');
+
+        $adminTarget = User::factory()->create();
+        $adminTarget->assignRole('admin');
+
+        $manager = User::factory()->create();
+        $manager->assignRole('manager');
+        $managerToken = $manager->createToken('staff', ['staff'])->plainTextToken;
+
+        $response = $this->withToken($managerToken)
+            ->postJson("/api/v1/users/{$adminTarget->id}/photo", [
+                'photo' => UploadedFile::fake()->image('photo.jpg'),
+            ]);
+
+        $response->assertForbidden();
+    }
+
     public function test_admin_can_assign_branch_to_user(): void
     {
         $user = User::factory()->create();
@@ -393,6 +469,41 @@ class UserManagementTest extends TestCase
 
         $response->assertOk();
         $this->assertFalse($user->fresh()->branches->contains($this->branch));
+    }
+
+    public function test_manager_cannot_assign_branch_to_admin(): void
+    {
+        $adminTarget = User::factory()->create();
+        $adminTarget->assignRole('admin');
+
+        $manager = User::factory()->create();
+        $manager->assignRole('manager');
+        $managerToken = $manager->createToken('staff', ['staff'])->plainTextToken;
+
+        $response = $this->withToken($managerToken)
+            ->postJson("/api/v1/users/{$adminTarget->id}/branches", [
+                'branch_id' => $this->branch->id,
+            ]);
+
+        $response->assertForbidden();
+        $this->assertFalse($adminTarget->fresh()->branches->contains($this->branch));
+    }
+
+    public function test_manager_cannot_detach_branch_from_admin(): void
+    {
+        $adminTarget = User::factory()->create();
+        $adminTarget->assignRole('admin');
+        $adminTarget->branches()->attach($this->branch->id, ['assigned_at' => now(), 'assigned_by' => $this->admin->id]);
+
+        $manager = User::factory()->create();
+        $manager->assignRole('manager');
+        $managerToken = $manager->createToken('staff', ['staff'])->plainTextToken;
+
+        $response = $this->withToken($managerToken)
+            ->deleteJson("/api/v1/users/{$adminTarget->id}/branches/{$this->branch->id}");
+
+        $response->assertForbidden();
+        $this->assertTrue($adminTarget->fresh()->branches->contains($this->branch));
     }
 
     /**
