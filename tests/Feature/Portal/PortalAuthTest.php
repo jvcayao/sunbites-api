@@ -162,6 +162,22 @@ class PortalAuthTest extends TestCase
         ])->assertUnprocessable()->assertJson(['message' => 'Invalid or expired token.']);
     }
 
+    public function test_reset_password_is_rate_limited_after_five_attempts(): void
+    {
+        $payload = [
+            'token' => 'invalid-token',
+            'email' => 'maria@example.com',
+            'password' => 'NewPassword1!',
+            'password_confirmation' => 'NewPassword1!',
+        ];
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/v1/portal/auth/password/reset', $payload)->assertUnprocessable();
+        }
+
+        $this->postJson('/api/v1/portal/auth/password/reset', $payload)->assertTooManyRequests();
+    }
+
     public function test_unauthenticated_portal_request_returns_401(): void
     {
         $this->getJson('/api/v1/portal/dashboard')->assertUnauthorized();

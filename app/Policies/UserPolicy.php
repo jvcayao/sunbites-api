@@ -23,7 +23,8 @@ class UserPolicy
 
     public function update(User $user, User $model): bool
     {
-        return $user->can('users.manage');
+        return $user->can('users.manage')
+            && (! $model->hasRole('admin') || $user->hasRole('admin'));
     }
 
     public function delete(User $user, User $model): bool

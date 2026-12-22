@@ -122,5 +122,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('portal-login', fn (Request $request) => Limit::perMinutes(5, 5)->by($request->ip()));
 
         RateLimiter::for('portal-forgot-password', fn (Request $request) => Limit::perMinutes(5, 5)->by($request->ip()));
+
+        RateLimiter::for('portal-password-reset', fn (Request $request) => Limit::perMinutes(5, 5)->by($request->ip()));
+
+        RateLimiter::for('kiosk-lookup', fn (Request $request) => Limit::perMinute(10)->by('kiosk:'.$request->string('qr_code')));
     }
 }
