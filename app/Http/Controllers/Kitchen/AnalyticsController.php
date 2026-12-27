@@ -32,6 +32,7 @@ class AnalyticsController extends Controller
             'wallet' => $this->buildWallet($start, $end, $periods, $studentIds),
             'credits' => $this->buildCredits($branchId),
             'inventory' => $this->buildInventory($branchId, $start, $end, $periods),
+            'profitability' => $this->buildProfitability($branchId, $start, $end, $periods),
         ], 200, [], JSON_PRESERVE_ZERO_FRACTION);
     }
 
@@ -506,6 +507,188 @@ class AnalyticsController extends Controller
             ],
             'top_consumed' => $topConsumed,
             'stock_events' => $stockEvents,
+        ];
+    }
+
+    private function buildProfitability(int $branchId, Carbon $start, Carbon $end, array $periods): array
+    {
+        $totalRevenue = round((float) $this->completedOrders($branchId, $start, $end)->sum('total'), 2);
+
+        $totalCogs = round((float) DB::table('inventory_logs as l')
+            ->join('inventory_items as i', 'i.id', '=', 'l.inventory_item_id')
+            ->join('orders as o', 'o.id', '=', 'l.order_id')
+            ->where('l.branch_id', $branchId)
+            ->where('l.type', 'sale')
+            ->where('o.status', 'completed')
+            ->whereNotNull('i.cost_per_unit')
+            ->whereBetween('l.created_at', [$start, $end])
+            ->sum(DB::raw('ABS(l.quantity_change) * i.cost_per_unit')), 2);
+
+        $grossProfit = round($totalRevenue - $totalCogs, 2);
+        $grossMarginPct = $totalRevenue > 0 ? round($grossProfit / $totalRevenue * 100, 1) : 0.0;
+
+        $totalWasteCost = round((float) DB::table('inventory_logs as l')
+            ->join('inventory_items as i', 'i.id', '=', 'l.inventory_item_id')
+            ->where('l.branch_id', $branchId)
+            ->where('l.type', 'waste')
+            ->whereBetween('l.created_at', [$start, $end])
+            ->sum(DB::raw('ABS(l.quantity_change) * COALESCE(i.cost_per_unit, 0)')), 2);
+
+        $totalRestockCost = round((float) DB::table('inventory_logs as l')
+            ->join('inventory_items as i', 'i.id', '=', 'l.inventory_item_id')
+            ->where('l.branch_id', $branchId)
+            ->where('l.type', 'restock')
+            ->where('l.quantity_change', '>', 0)
+            ->where('l.reason', '!=', 'Initial stock')
+            ->where('l.reason', 'not like', 'Void:%')
+            ->whereBetween('l.created_at', [$start, $end])
+            ->sum(DB::raw('l.quantity_change * COALESCE(i.cost_per_unit, 0)')), 2);
+
+        $corrections = round((float) DB::table('inventory_logs as l')
+            ->join('inventory_items as i', 'i.id', '=', 'l.inventory_item_id')
+            ->where('l.branch_id', $branchId)
+            ->whereIn('l.type', ['manual', 'restock'])
+            ->where('l.quantity_change', '<', 0)
+            ->where('l.reason', 'not like', 'Void:%')
+            ->whereBetween('l.created_at', [$start, $end])
+            ->sum(DB::raw('ABS(l.quantity_change) * COALESCE(i.cost_per_unit, 0)')), 2);
+
+        $shrinkageTotal = round($totalWasteCost + $corrections, 2);
+
+        $itemsMissingCost = DB::table('inventory_items as i')
+            ->join('inventory_logs as l', 'l.inventory_item_id', '=', 'i.id')
+            ->join('orders as o', 'o.id', '=', 'l.order_id')
+            ->where('i.branch_id', $branchId)
+            ->where('i.is_archived', false)
+            ->whereNull('i.cost_per_unit')
+            ->where('l.type', 'sale')
+            ->where('o.status', 'completed')
+            ->whereBetween('l.created_at', [$start, $end])
+            ->select('i.id', 'i.name')
+            ->distinct()
+            ->get()
+            ->map(fn ($r) => ['id' => (int) $r->id, 'name' => $r->name])
+            ->values()
+            ->toArray();
+
+        $ym = $this->yearMonthExpr('created_at');
+        $revenueByMonth = $this->completedOrders($branchId, $start, $end)
+            ->selectRaw("{$ym} AS month_key, SUM(total) AS revenue")
+            ->groupBy('month_key')
+            ->pluck('revenue', 'month_key');
+
+        $ymLog = $this->yearMonthExpr('l.created_at');
+        $cogsByMonth = DB::table('inventory_logs as l')
+            ->join('inventory_items as i', 'i.id', '=', 'l.inventory_item_id')
+            ->join('orders as o', 'o.id', '=', 'l.order_id')
+            ->where('l.branch_id', $branchId)
+            ->where('l.type', 'sale')
+            ->where('o.status', 'completed')
+            ->whereNotNull('i.cost_per_unit')
+            ->whereBetween('l.created_at', [$start, $end])
+            ->selectRaw("{$ymLog} AS month_key, SUM(ABS(l.quantity_change) * i.cost_per_unit) AS cogs")
+            ->groupBy('month_key')
+            ->pluck('cogs', 'month_key');
+
+        $wasteByMonth = DB::table('inventory_logs as l')
+            ->join('inventory_items as i', 'i.id', '=', 'l.inventory_item_id')
+            ->where('l.branch_id', $branchId)
+            ->where('l.type', 'waste')
+            ->whereBetween('l.created_at', [$start, $end])
+            ->selectRaw("{$ymLog} AS month_key, SUM(ABS(l.quantity_change) * COALESCE(i.cost_per_unit, 0)) AS waste_cost")
+            ->groupBy('month_key')
+            ->pluck('waste_cost', 'month_key');
+
+        $restockByMonth = DB::table('inventory_logs as l')
+            ->join('inventory_items as i', 'i.id', '=', 'l.inventory_item_id')
+            ->where('l.branch_id', $branchId)
+            ->where('l.type', 'restock')
+            ->where('l.quantity_change', '>', 0)
+            ->where('l.reason', '!=', 'Initial stock')
+            ->where('l.reason', 'not like', 'Void:%')
+            ->whereBetween('l.created_at', [$start, $end])
+            ->selectRaw("{$ymLog} AS month_key, SUM(l.quantity_change * COALESCE(i.cost_per_unit, 0)) AS restock_cost")
+            ->groupBy('month_key')
+            ->pluck('restock_cost', 'month_key');
+
+        $monthlyTrend = array_map(function ($p) use ($revenueByMonth, $cogsByMonth, $wasteByMonth, $restockByMonth) {
+            $monthRevenue = round((float) ($revenueByMonth[$p['key']] ?? 0), 2);
+            $monthCogs = round((float) ($cogsByMonth[$p['key']] ?? 0), 2);
+            $monthGrossProfit = round($monthRevenue - $monthCogs, 2);
+            $monthMarginPct = $monthRevenue > 0 ? round($monthGrossProfit / $monthRevenue * 100, 1) : 0.0;
+
+            return [
+                'label' => $p['label'],
+                'revenue' => $monthRevenue,
+                'cogs' => $monthCogs,
+                'gross_profit' => $monthGrossProfit,
+                'margin_pct' => $monthMarginPct,
+                'waste_cost' => round((float) ($wasteByMonth[$p['key']] ?? 0), 2),
+                'restock_cost' => round((float) ($restockByMonth[$p['key']] ?? 0), 2),
+            ];
+        }, $periods);
+
+        $revenueByItem = DB::table('order_items as oi')
+            ->join('orders as o', 'o.id', '=', 'oi.order_id')
+            ->join('pos_menu_items as m', 'm.id', '=', 'oi.pos_menu_item_id')
+            ->where('o.branch_id', $branchId)
+            ->where('o.status', 'completed')
+            ->whereBetween('o.created_at', [$start, $end])
+            ->selectRaw('oi.pos_menu_item_id, m.name, SUM(oi.line_total) AS revenue, SUM(oi.quantity) AS qty_sold')
+            ->groupBy('oi.pos_menu_item_id', 'm.name')
+            ->get();
+
+        $costPerItem = DB::table('pos_menu_item_inventory as pmi')
+            ->join('inventory_items as i', 'i.id', '=', 'pmi.inventory_item_id')
+            ->whereIn('pmi.pos_menu_item_id', $revenueByItem->pluck('pos_menu_item_id'))
+            ->selectRaw('pmi.pos_menu_item_id,
+                SUM(pmi.quantity_used * i.cost_per_unit) AS cost_per_unit_sold,
+                SUM(CASE WHEN i.cost_per_unit IS NULL THEN 1 ELSE 0 END) AS null_cost_rows')
+            ->groupBy('pmi.pos_menu_item_id')
+            ->get()
+            ->keyBy('pos_menu_item_id');
+
+        $marginItems = [];
+        foreach ($revenueByItem as $row) {
+            $costRow = $costPerItem->get($row->pos_menu_item_id);
+            if ($costRow === null || (int) $costRow->null_cost_rows > 0) {
+                continue;
+            }
+
+            $itemRevenue = round((float) $row->revenue, 2);
+            $itemCogs = round((float) $row->qty_sold * (float) $costRow->cost_per_unit_sold, 2);
+            $itemMarginPct = $itemRevenue > 0 ? round((1 - $itemCogs / $itemRevenue) * 100, 1) : 0.0;
+
+            $marginItems[] = [
+                'name' => $row->name,
+                'revenue' => $itemRevenue,
+                'cogs' => $itemCogs,
+                'margin_pct' => $itemMarginPct,
+            ];
+        }
+
+        $topMarginItems = collect($marginItems)->sortByDesc('margin_pct')->take(10)->values()->toArray();
+        $lowestMarginItems = collect($marginItems)->sortBy('margin_pct')->take(10)->values()->toArray();
+
+        return [
+            'kpis' => [
+                'total_revenue' => $totalRevenue,
+                'total_cogs' => $totalCogs,
+                'gross_profit' => $grossProfit,
+                'gross_margin_pct' => $grossMarginPct,
+                'total_waste_cost' => $totalWasteCost,
+                'total_restock_cost' => $totalRestockCost,
+                'shrinkage_total' => $shrinkageTotal,
+                'items_missing_cost_count' => count($itemsMissingCost),
+            ],
+            'shrinkage_breakdown' => [
+                'waste' => $totalWasteCost,
+                'corrections' => $corrections,
+            ],
+            'items_missing_cost' => $itemsMissingCost,
+            'monthly_trend' => $monthlyTrend,
+            'top_margin_items' => $topMarginItems,
+            'lowest_margin_items' => $lowestMarginItems,
         ];
     }
 }
