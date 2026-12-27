@@ -70,6 +70,7 @@ class AnalyticsReportTest extends TestCase
             'wallet' => ['kpis', 'monthly_trend'],
             'credits' => ['kpis', 'distribution'],
             'inventory' => ['kpis', 'top_consumed', 'stock_events'],
+            'profitability' => ['kpis', 'shrinkage_breakdown', 'items_missing_cost', 'monthly_trend', 'top_margin_items', 'lowest_margin_items'],
         ]);
         $this->assertSame(['June 2025', 'July 2025'], $response->json('period.months'));
     }
@@ -373,6 +374,361 @@ class AnalyticsReportTest extends TestCase
         $this->assertSame('Rice', $top[0]['name']);
         $this->assertSame(8.0, (float) $top[0]['quantity']);
         $this->assertSame('kg', $top[0]['unit']);
+    }
+
+    // ---------------------------------------------------------------------------
+    // Profitability
+    // ---------------------------------------------------------------------------
+
+    public function test_profitability_cogs_only_reflects_costed_items(): void
+    {
+        $costedItem = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => 10.00]);
+        $nullCostItem = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => null]);
+        $staff = User::factory()->create();
+        $cashier = User::factory()->create();
+
+        $order = Order::factory()->create([
+            'branch_id' => $this->branch->id,
+            'cashier_id' => $cashier->id,
+            'status' => 'completed',
+            'total' => 200.00,
+            'created_at' => '2025-06-15 10:00:00',
+        ]);
+
+        DB::table('inventory_logs')->insert([
+            ['branch_id' => $this->branch->id, 'inventory_item_id' => $costedItem->id, 'order_id' => $order->id, 'adjusted_by' => $staff->id, 'type' => 'sale', 'quantity_change' => -5, 'stock_after' => 95, 'reason' => 'Order #'.$order->receipt_number, 'item_name_snapshot' => $costedItem->name, 'created_at' => '2025-06-15 10:00:00'],
+            ['branch_id' => $this->branch->id, 'inventory_item_id' => $nullCostItem->id, 'order_id' => $order->id, 'adjusted_by' => $staff->id, 'type' => 'sale', 'quantity_change' => -3, 'stock_after' => 97, 'reason' => 'Order #'.$order->receipt_number, 'item_name_snapshot' => $nullCostItem->name, 'created_at' => '2025-06-15 10:00:00'],
+        ]);
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $this->assertSame(200.00, $response->json('profitability.kpis.total_revenue'));
+        $this->assertSame(50.00, $response->json('profitability.kpis.total_cogs'));
+        $this->assertSame(150.00, $response->json('profitability.kpis.gross_profit'));
+        $this->assertSame(75.0, $response->json('profitability.kpis.gross_margin_pct'));
+    }
+
+    public function test_profitability_gross_margin_pct_is_zero_with_no_completed_orders(): void
+    {
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $this->assertSame(0.00, $response->json('profitability.kpis.total_revenue'));
+        $this->assertSame(0.0, $response->json('profitability.kpis.gross_margin_pct'));
+    }
+
+    public function test_profitability_cogs_excludes_voided_order(): void
+    {
+        $costedItem = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => 10.00]);
+        $staff = User::factory()->create();
+        $cashier = User::factory()->create();
+
+        $voidedOrder = Order::factory()->create([
+            'branch_id' => $this->branch->id,
+            'cashier_id' => $cashier->id,
+            'status' => 'completed',
+            'total' => 200.00,
+            'created_at' => '2025-06-15 10:00:00',
+        ]);
+        DB::table('inventory_logs')->insert([
+            'branch_id' => $this->branch->id, 'inventory_item_id' => $costedItem->id, 'order_id' => $voidedOrder->id, 'adjusted_by' => $staff->id, 'type' => 'sale', 'quantity_change' => -5, 'stock_after' => 95, 'reason' => 'Order #'.$voidedOrder->receipt_number, 'item_name_snapshot' => $costedItem->name, 'created_at' => '2025-06-15 10:00:00',
+        ]);
+        $voidedOrder->update(['status' => 'voided']);
+
+        $stillCompletedOrder = Order::factory()->create([
+            'branch_id' => $this->branch->id,
+            'cashier_id' => $cashier->id,
+            'status' => 'completed',
+            'total' => 100.00,
+            'created_at' => '2025-06-16 10:00:00',
+        ]);
+        DB::table('inventory_logs')->insert([
+            'branch_id' => $this->branch->id, 'inventory_item_id' => $costedItem->id, 'order_id' => $stillCompletedOrder->id, 'adjusted_by' => $staff->id, 'type' => 'sale', 'quantity_change' => -2, 'stock_after' => 93, 'reason' => 'Order #'.$stillCompletedOrder->receipt_number, 'item_name_snapshot' => $costedItem->name, 'created_at' => '2025-06-16 10:00:00',
+        ]);
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $this->assertSame(20.00, $response->json('profitability.kpis.total_cogs'));
+    }
+
+    public function test_profitability_restock_cost_excludes_initial_stock_and_void_reversals(): void
+    {
+        $item = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => 10.00]);
+        $staff = User::factory()->create();
+
+        DB::table('inventory_logs')->insert([
+            ['branch_id' => $this->branch->id, 'inventory_item_id' => $item->id, 'adjusted_by' => $staff->id, 'type' => 'restock', 'quantity_change' => 50, 'stock_after' => 50, 'reason' => 'Initial stock', 'item_name_snapshot' => $item->name, 'created_at' => '2025-06-10 10:00:00'],
+            ['branch_id' => $this->branch->id, 'inventory_item_id' => $item->id, 'adjusted_by' => $staff->id, 'type' => 'restock', 'quantity_change' => 5, 'stock_after' => 55, 'reason' => 'Void: Order #TEST-0001', 'item_name_snapshot' => $item->name, 'created_at' => '2025-06-11 10:00:00'],
+            ['branch_id' => $this->branch->id, 'inventory_item_id' => $item->id, 'adjusted_by' => $staff->id, 'type' => 'restock', 'quantity_change' => 20, 'stock_after' => 75, 'reason' => 'Restocked from supplier', 'item_name_snapshot' => $item->name, 'created_at' => '2025-06-12 10:00:00'],
+        ]);
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $this->assertSame(200.00, $response->json('profitability.kpis.total_restock_cost'));
+    }
+
+    public function test_profitability_waste_cost_sums_waste_logs(): void
+    {
+        $item = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => 10.00]);
+        $staff = User::factory()->create();
+
+        DB::table('inventory_logs')->insert([
+            'branch_id' => $this->branch->id, 'inventory_item_id' => $item->id, 'adjusted_by' => $staff->id, 'type' => 'waste', 'quantity_change' => -3, 'stock_after' => 7, 'reason' => 'Spoiled', 'item_name_snapshot' => $item->name, 'created_at' => '2025-06-10 10:00:00',
+        ]);
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $this->assertSame(30.00, $response->json('profitability.kpis.total_waste_cost'));
+    }
+
+    public function test_profitability_shrinkage_corrections_excludes_void_reversals_and_restock_cost(): void
+    {
+        $item = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => 10.00]);
+        $staff = User::factory()->create();
+
+        DB::table('inventory_logs')->insert([
+            ['branch_id' => $this->branch->id, 'inventory_item_id' => $item->id, 'adjusted_by' => $staff->id, 'type' => 'restock', 'quantity_change' => -5, 'stock_after' => 5, 'reason' => 'given to employees', 'item_name_snapshot' => $item->name, 'created_at' => '2025-06-10 10:00:00'],
+            ['branch_id' => $this->branch->id, 'inventory_item_id' => $item->id, 'adjusted_by' => $staff->id, 'type' => 'manual', 'quantity_change' => -2, 'stock_after' => 3, 'reason' => 'wrong counting', 'item_name_snapshot' => $item->name, 'created_at' => '2025-06-11 10:00:00'],
+            ['branch_id' => $this->branch->id, 'inventory_item_id' => $item->id, 'adjusted_by' => $staff->id, 'type' => 'restock', 'quantity_change' => -4, 'stock_after' => -1, 'reason' => 'Void: Order #TEST-0002', 'item_name_snapshot' => $item->name, 'created_at' => '2025-06-12 10:00:00'],
+        ]);
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $this->assertSame(70.00, $response->json('profitability.shrinkage_breakdown.corrections'));
+        $this->assertSame(0.00, $response->json('profitability.kpis.total_restock_cost'));
+        $this->assertSame(70.00, $response->json('profitability.kpis.shrinkage_total'));
+    }
+
+    public function test_profitability_items_missing_cost_lists_non_archived_items_with_sale_activity(): void
+    {
+        $missingCostItem = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => null, 'name' => 'Empanada']);
+        $archivedMissingCostItem = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => null, 'is_archived' => true, 'name' => 'Archived Item']);
+        $noActivityItem = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => null, 'name' => 'No Activity Item']);
+        $staff = User::factory()->create();
+        $cashier = User::factory()->create();
+
+        $order = Order::factory()->create([
+            'branch_id' => $this->branch->id,
+            'cashier_id' => $cashier->id,
+            'status' => 'completed',
+            'created_at' => '2025-06-15 10:00:00',
+        ]);
+
+        DB::table('inventory_logs')->insert([
+            ['branch_id' => $this->branch->id, 'inventory_item_id' => $missingCostItem->id, 'order_id' => $order->id, 'adjusted_by' => $staff->id, 'type' => 'sale', 'quantity_change' => -1, 'stock_after' => 9, 'reason' => 'Order #'.$order->receipt_number, 'item_name_snapshot' => $missingCostItem->name, 'created_at' => '2025-06-15 10:00:00'],
+            ['branch_id' => $this->branch->id, 'inventory_item_id' => $archivedMissingCostItem->id, 'order_id' => $order->id, 'adjusted_by' => $staff->id, 'type' => 'sale', 'quantity_change' => -1, 'stock_after' => 9, 'reason' => 'Order #'.$order->receipt_number, 'item_name_snapshot' => $archivedMissingCostItem->name, 'created_at' => '2025-06-15 10:00:00'],
+        ]);
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $this->assertSame(1, $response->json('profitability.kpis.items_missing_cost_count'));
+        $missing = $response->json('profitability.items_missing_cost');
+        $this->assertCount(1, $missing);
+        $this->assertSame('Empanada', $missing[0]['name']);
+        $this->assertSame($missingCostItem->id, $missing[0]['id']);
+    }
+
+    public function test_profitability_items_missing_cost_excludes_voided_order_sale_activity(): void
+    {
+        $missingCostItem = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => null, 'name' => 'Champorado']);
+        $staff = User::factory()->create();
+        $cashier = User::factory()->create();
+
+        $voidedOrder = Order::factory()->create([
+            'branch_id' => $this->branch->id,
+            'cashier_id' => $cashier->id,
+            'status' => 'completed',
+            'created_at' => '2025-06-15 10:00:00',
+        ]);
+        DB::table('inventory_logs')->insert([
+            'branch_id' => $this->branch->id, 'inventory_item_id' => $missingCostItem->id, 'order_id' => $voidedOrder->id, 'adjusted_by' => $staff->id, 'type' => 'sale', 'quantity_change' => -1, 'stock_after' => 9, 'reason' => 'Order #'.$voidedOrder->receipt_number, 'item_name_snapshot' => $missingCostItem->name, 'created_at' => '2025-06-15 10:00:00',
+        ]);
+        $voidedOrder->update(['status' => 'voided']);
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $this->assertSame(0, $response->json('profitability.kpis.items_missing_cost_count'));
+        $this->assertSame([], $response->json('profitability.items_missing_cost'));
+    }
+
+    public function test_profitability_items_missing_cost_is_empty_array_when_none_missing(): void
+    {
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $this->assertSame(0, $response->json('profitability.kpis.items_missing_cost_count'));
+        $this->assertSame([], $response->json('profitability.items_missing_cost'));
+    }
+
+    public function test_profitability_monthly_trend_has_entry_per_period_with_zeroed_margin_for_empty_months(): void
+    {
+        $costedItem = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => 10.00]);
+        $staff = User::factory()->create();
+        $cashier = User::factory()->create();
+
+        $order = Order::factory()->create([
+            'branch_id' => $this->branch->id,
+            'cashier_id' => $cashier->id,
+            'status' => 'completed',
+            'total' => 200.00,
+            'created_at' => '2025-06-15 10:00:00',
+        ]);
+        DB::table('inventory_logs')->insert([
+            'branch_id' => $this->branch->id, 'inventory_item_id' => $costedItem->id, 'order_id' => $order->id, 'adjusted_by' => $staff->id, 'type' => 'sale', 'quantity_change' => -5, 'stock_after' => 95, 'reason' => 'Order #'.$order->receipt_number, 'item_name_snapshot' => $costedItem->name, 'created_at' => '2025-06-15 10:00:00',
+        ]);
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $trend = $response->json('profitability.monthly_trend');
+        $this->assertCount(2, $trend);
+        $this->assertSame('June 2025', $trend[0]['label']);
+        $this->assertSame(200.00, $trend[0]['revenue']);
+        $this->assertSame(50.00, $trend[0]['cogs']);
+        $this->assertSame(75.0, $trend[0]['margin_pct']);
+        $this->assertSame('July 2025', $trend[1]['label']);
+        $this->assertSame(0.00, $trend[1]['revenue']);
+        $this->assertSame(0.00, $trend[1]['cogs']);
+        $this->assertSame(0.0, $trend[1]['margin_pct']);
+    }
+
+    public function test_profitability_monthly_trend_excludes_subsequently_voided_order_cogs(): void
+    {
+        $costedItem = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => 10.00]);
+        $staff = User::factory()->create();
+        $cashier = User::factory()->create();
+
+        $order = Order::factory()->create([
+            'branch_id' => $this->branch->id,
+            'cashier_id' => $cashier->id,
+            'status' => 'completed',
+            'total' => 200.00,
+            'created_at' => '2025-06-15 10:00:00',
+        ]);
+        DB::table('inventory_logs')->insert([
+            'branch_id' => $this->branch->id, 'inventory_item_id' => $costedItem->id, 'order_id' => $order->id, 'adjusted_by' => $staff->id, 'type' => 'sale', 'quantity_change' => -5, 'stock_after' => 95, 'reason' => 'Order #'.$order->receipt_number, 'item_name_snapshot' => $costedItem->name, 'created_at' => '2025-06-15 10:00:00',
+        ]);
+        $order->update(['status' => 'voided']);
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $trend = $response->json('profitability.monthly_trend');
+        $june = collect($trend)->firstWhere('label', 'June 2025');
+        $this->assertSame(0.00, $june['cogs']);
+    }
+
+    public function test_profitability_margin_ranking_revenue_is_not_inflated_by_ingredient_count(): void
+    {
+        $ingredientA = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => 5.00]);
+        $ingredientB = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => 3.00]);
+        $menuItem = PosMenuItem::factory()->create(['branch_id' => $this->branch->id]);
+
+        DB::table('pos_menu_item_inventory')->insert([
+            ['pos_menu_item_id' => $menuItem->id, 'inventory_item_id' => $ingredientA->id, 'quantity_used' => 2],
+            ['pos_menu_item_id' => $menuItem->id, 'inventory_item_id' => $ingredientB->id, 'quantity_used' => 1],
+        ]);
+
+        $cashier = User::factory()->create();
+        $order = Order::factory()->create([
+            'branch_id' => $this->branch->id,
+            'cashier_id' => $cashier->id,
+            'status' => 'completed',
+            'created_at' => '2025-06-15 10:00:00',
+        ]);
+        OrderItem::factory()->for($order)->create(['pos_menu_item_id' => $menuItem->id, 'quantity' => 10, 'line_total' => 1000.00]);
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $top = $response->json('profitability.top_margin_items');
+        $this->assertCount(1, $top);
+        $this->assertSame(1000.00, $top[0]['revenue']);
+        $this->assertSame(130.00, $top[0]['cogs']);
+        $this->assertSame(87.0, $top[0]['margin_pct']);
+    }
+
+    public function test_profitability_margin_ranking_excludes_item_with_no_ingredient_mapping(): void
+    {
+        $menuItem = PosMenuItem::factory()->create(['branch_id' => $this->branch->id]);
+        $cashier = User::factory()->create();
+        $order = Order::factory()->create([
+            'branch_id' => $this->branch->id,
+            'cashier_id' => $cashier->id,
+            'status' => 'completed',
+            'created_at' => '2025-06-15 10:00:00',
+        ]);
+        OrderItem::factory()->for($order)->create(['pos_menu_item_id' => $menuItem->id, 'quantity' => 1, 'line_total' => 100.00]);
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $names = collect($response->json('profitability.top_margin_items'))->pluck('name')
+            ->merge(collect($response->json('profitability.lowest_margin_items'))->pluck('name'));
+        $this->assertFalse($names->contains($menuItem->name));
+    }
+
+    public function test_profitability_margin_ranking_excludes_item_with_null_cost_ingredient(): void
+    {
+        $nullCostIngredient = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => null]);
+        $menuItem = PosMenuItem::factory()->create(['branch_id' => $this->branch->id]);
+        DB::table('pos_menu_item_inventory')->insert([
+            'pos_menu_item_id' => $menuItem->id, 'inventory_item_id' => $nullCostIngredient->id, 'quantity_used' => 1,
+        ]);
+        $cashier = User::factory()->create();
+        $order = Order::factory()->create([
+            'branch_id' => $this->branch->id,
+            'cashier_id' => $cashier->id,
+            'status' => 'completed',
+            'created_at' => '2025-06-15 10:00:00',
+        ]);
+        OrderItem::factory()->for($order)->create(['pos_menu_item_id' => $menuItem->id, 'quantity' => 1, 'line_total' => 100.00]);
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $names = collect($response->json('profitability.top_margin_items'))->pluck('name')
+            ->merge(collect($response->json('profitability.lowest_margin_items'))->pluck('name'));
+        $this->assertFalse($names->contains($menuItem->name));
+    }
+
+    public function test_profitability_margin_rankings_are_capped_at_ten_and_correctly_ordered(): void
+    {
+        $cashier = User::factory()->create();
+
+        for ($i = 1; $i <= 12; $i++) {
+            $ingredient = InventoryItem::factory()->create(['branch_id' => $this->branch->id, 'cost_per_unit' => $i]);
+            $menuItem = PosMenuItem::factory()->create(['branch_id' => $this->branch->id, 'name' => "Item {$i}"]);
+            DB::table('pos_menu_item_inventory')->insert([
+                'pos_menu_item_id' => $menuItem->id, 'inventory_item_id' => $ingredient->id, 'quantity_used' => 1,
+            ]);
+            $order = Order::factory()->create([
+                'branch_id' => $this->branch->id,
+                'cashier_id' => $cashier->id,
+                'status' => 'completed',
+                'created_at' => '2025-06-15 10:00:00',
+            ]);
+            OrderItem::factory()->for($order)->create(['pos_menu_item_id' => $menuItem->id, 'quantity' => 1, 'line_total' => 100.00]);
+        }
+
+        $response = $this->asManager()->getJson('/api/v1/reports/analytics?'.http_build_query($this->defaultParams()));
+
+        $response->assertOk();
+        $top = $response->json('profitability.top_margin_items');
+        $lowest = $response->json('profitability.lowest_margin_items');
+        $this->assertCount(10, $top);
+        $this->assertCount(10, $lowest);
+
+        $topMargins = collect($top)->pluck('margin_pct');
+        $this->assertSame($topMargins->sortDesc()->values()->all(), $topMargins->all());
+
+        $lowestMargins = collect($lowest)->pluck('margin_pct');
+        $this->assertSame($lowestMargins->sort()->values()->all(), $lowestMargins->all());
     }
 
     // ---------------------------------------------------------------------------
