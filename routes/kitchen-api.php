@@ -19,6 +19,8 @@ use App\Http\Controllers\Kitchen\InventoryController;
 use App\Http\Controllers\Kitchen\InventoryIngredientController;
 use App\Http\Controllers\Kitchen\InventoryReportController;
 use App\Http\Controllers\Kitchen\MealPlannerController;
+use App\Http\Controllers\Kitchen\OutstandingCreditHistoryController;
+use App\Http\Controllers\Kitchen\OutstandingCreditReportController;
 use App\Http\Controllers\Kitchen\ParentController;
 use App\Http\Controllers\Kitchen\PaymentController;
 use App\Http\Controllers\Kitchen\PosMenuItemController;
@@ -280,6 +282,8 @@ Route::middleware(['auth:sanctum', 'ability:staff', 'branch.required'])->group(f
             Route::get('/activity', [ActivityLogController::class, 'index']);
             Route::get('/billing/export', [BillingReportController::class, 'export']);
             Route::get('/credits', [CreditReportController::class, 'index']);
+            Route::get('/credits/outstanding', [OutstandingCreditReportController::class, 'index']);
+            Route::get('/credits/outstanding/{student}/history', [OutstandingCreditHistoryController::class, 'index']);
             Route::get('/analytics', [AnalyticsController::class, 'index']);
         });
     });
